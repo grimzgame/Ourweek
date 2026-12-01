@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="13" />
+<meta name="app-build" content="14" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=13" />
+<link rel="stylesheet" href="css/styles.css?v=14" />
 </head>
 <body>
 <div id="app">
@@ -112,7 +112,7 @@
   <div class="sheet-body">
     <div class="field field-row field-time">
       <span class="field-label">시간</span>
-      <input class="field-input time-input" id="sheetTime" type="text" inputmode="numeric" placeholder="예: 19:00" maxlength="16" />
+      <input class="field-input time-input" id="sheetTime" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="예: 19:00" maxlength="5" />
       <div class="routine-checks" id="routineChecks" role="group" aria-label="반복">
         <label class="routine-check" for="sheetWeekly">
           <input type="checkbox" id="sheetWeekly" />
@@ -328,8 +328,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=13"></script>
-<script src="js/store.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="firebase-config.js?v=14"></script>
+<script src="js/store.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

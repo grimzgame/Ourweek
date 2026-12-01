@@ -444,9 +444,13 @@ input, textarea { font-family: inherit; color: inherit; }
 .day-name {
   font-size: 14px;
   font-weight: 650;
-  letter-spacing: -.015em;
+  letter-spacing: .02em;
   color: var(--ink);
   line-height: 1.1;
+  /* 요일 칸 폭을 고정해 MON 30 / TUE 1 처럼 날짜 숫자가 세로로 같은 선에 서게 합니다 */
+  width: 44px;
+  flex: none;
+  white-space: nowrap;
 }
 .day-num {
   font-size: 14px;
@@ -455,16 +459,20 @@ input, textarea { font-family: inherit; color: inherit; }
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
   line-height: 1;
+  /* 숫자 칸도 고정 폭·고정 높이 + 가운데 → 오늘 검은 원형 배지가 끼어도 줄이 흔들리지 않습니다 */
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 .day.is-today .day-num {
   background: var(--ink);
   color: #fff;
   border-radius: 50%;
-  width: 21px;
-  height: 21px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 12px;
 }
 .day.is-today .day-name { color: var(--ink); }

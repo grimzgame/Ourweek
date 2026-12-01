@@ -30,7 +30,7 @@
   };
 
   const el = {};
-  const BUILD = '12';
+  const BUILD = '14';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -360,7 +360,7 @@
       /* 개수 유무와 상관없이 + 버튼이 요일 헤더 맨 오른쪽에 붙도록 오른쪽 묶음으로 감쌉니다 */
       return '<article class="' + classes.join(' ') + '" data-day="' + iso + '" data-drop-day="' + iso + '">' +
         '<header class="day-head">' +
-          '<span class="day-name">' + DAY_EN[dow] + '</span>' +
+          '<span class="day-name" aria-label="' + DAY_EN[dow] + '">' + DAY_EN_SHORT[dow] + '</span>' +
           '<span class="day-num">' + d.getDate() + '</span>' + holidayTag +
           '<span class="day-head-end">' + count +
             '<button class="day-add-btn" type="button" data-add-day="' + iso + '" aria-label="' +
@@ -590,6 +590,95 @@
 
   /* ═══════════════ 시트(할 일 상세) ═══════════════ */
 
+  /* ── 시간 칸: 숫자만 쳐도 가운데 콜론이 저절로 들어갑니다 ──
+   *   19   → 19
+   *   193  → 19:3
+   *   1930 → 19:30      (붙여넣기 1900 · 19:00 도 같은 결과)
+   *   '19:' 에서 지우면 콜론에 막히지 않고 1 → 빈 칸 으로 이어집니다.
+   */
+  function digitsOnly(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+
+  /** 콜론 앞뒤 숫자를 각각 살려 ':' 자리를 다시 잡습니다. */
+  function autoColonTime(value) {
+    const raw = String(value == null ? '' : value).trim();
+    const at = raw.indexOf(':');
+    if (at >= 0) {
+      return digitsOnly(raw.slice(0, at)).slice(0, 2) + ':' + digitsOnly(raw.slice(at + 1)).slice(0, 2);
+    }
+    const digits = digitsOnly(raw).slice(0, 4);
+    return digits.length <= 2 ? digits : digits.slice(0, 2) + ':' + digits.slice(2);
+  }
+
+  /** 커서를 '숫자 몇 개째 뒤'로 돌려놓습니다 (포맷이 바뀌어도 커서가 튀지 않게). */
+  function caretAfterDigits(text, count) {
+    if (!(count > 0)) return 0;
+    let seen = 0;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charAt(i);
+      if (c >= '0' && c <= '9') {
+        seen += 1;
+        if (seen === count) return i + 1;
+      }
+    }
+    return text.length;
+  }
+
+  function handleSheetTimeInput() {
+    const input = el.sheetTime;
+    if (!input) return;
+    const raw = input.value;
+    const next = autoColonTime(raw);
+    if (next !== raw) {
+      const caret = typeof input.selectionStart === 'number' ? input.selectionStart : raw.length;
+      const typed = digitsOnly(raw.slice(0, caret)).length;
+      input.value = next;
+      const pos = caretAfterDigits(next, Math.min(typed, digitsOnly(next).length));
+      try { input.setSelectionRange(pos, pos); } catch (e) {}
+    }
+    scheduleSheetSave();
+  }
+
+  /** '19:' 에서 Backspace → '1' (콜론에 막히지 않고 한 글자 더 지웁니다) */
+  function handleSheetTimeKeydown(e) {
+    if (e.key !== 'Backspace') return;
+    const input = el.sheetTime;
+    if (!input) return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    if (start == null || start !== end || start < 2) return;
+    const value = input.value;
+    if (value.charAt(start - 1) !== ':') return;
+    if (!/[0-9]/.test(value.charAt(start - 2))) return;
+    e.preventDefault();
+    input.value = value.slice(0, start - 2) + value.slice(start);
+    const pos = Math.max(0, start - 2);
+    try { input.setSelectionRange(pos, pos); } catch (err) {}
+    scheduleSheetSave();
+  }
+
+  /** blur·저장 때 두 자리로 맞춥니다: 19:3 → 19:30, 9:3 → 09:30, 19: → 19:00, 9 → 09:00 */
+  function finalizeSheetTime() {
+    const input = el.sheetTime;
+    if (!input) return '';
+    const raw = String(input.value || '').trim();
+    const base = raw.indexOf(':') < 0 ? autoColonTime(raw) : raw;   // 콜론 없이 들어온 값도 한 번 거릅니다
+    let next = base;
+    const m = base.match(/^(\d{1,2})\s*[:.]\s*(\d{0,2})$/);
+    if (m) {
+      const digits = m[1] + m[2];
+      let hh = Number(m[1]);
+      let mm = Number(m[2] || '0');
+      // '930' 처럼 세 자리로 친 값이 시(時)가 될 수 없으면 H:MM 으로 읽습니다. (93:0 → 9:30)
+      if (hh > 23 && digits.length === 3) { hh = Number(digits.slice(0, 1)); mm = Number(digits.slice(1)); }
+      // 분이 한 자리면 뒤를 채워요 (19:3 은 '19:30' 을 치다 만 것)
+      next = ('0' + hh).slice(-2) + ':' + (String(mm) + '0').slice(0, 2);
+    } else if (/^\d{1,2}$/.test(raw)) {
+      next = ('0' + Number(raw)).slice(-2) + ':00';
+    }
+    if (next !== input.value) input.value = next;
+    return next;
+  }
+
   function openSheet(id, occIso) {
     const t = S.findTask(id);
     if (!t) return;
@@ -653,7 +742,7 @@
     const routine = el.sheetWeekly.checked ? 'weekly' : (el.sheetMonthly.checked ? 'monthly' : null);
     const t = S.addTask({
       title: title,
-      time: el.sheetTime.value.trim(),
+      time: finalizeSheetTime(),
       who: who,
       memo: el.sheetMemo.value,
       date: view.sheetNew.date,
@@ -732,7 +821,7 @@
     const title = el.sheetTitle.value.trim();
     S.updateTask(id, {
       title: title || view.sheetPrevTitle || t.title,
-      time: el.sheetTime.value.trim(),
+      time: finalizeSheetTime(),
       memo: el.sheetMemo.value,
     });
     if (!title) el.sheetTitle.value = view.sheetPrevTitle || t.title;
@@ -1525,15 +1614,16 @@
       closeSheet();
     });
     on(el.sheetTitle, 'input', scheduleSheetSave);
-    on(el.sheetTime, 'input', scheduleSheetSave);
+    on(el.sheetTime, 'input', handleSheetTimeInput);
     bindTap(el.sheetSave, saveNewSheet);
     on(el.sheetTitle, 'keydown', e => {
       if (e.key === 'Enter' && view.sheetNew) { e.preventDefault(); saveNewSheet(); }
     });
     on(el.sheetTime, 'keydown', e => {
-      if (e.key === 'Enter' && view.sheetNew) { e.preventDefault(); saveNewSheet(); }
+      if (e.key === 'Enter' && view.sheetNew) { e.preventDefault(); saveNewSheet(); return; }
+      handleSheetTimeKeydown(e);
     });
-    on(el.sheetTime, 'blur', () => { scheduleSheetSave(); });
+    on(el.sheetTime, 'blur', () => { finalizeSheetTime(); scheduleSheetSave(); });
     on(el.sheetMemo, 'input', scheduleSheetSave);
     on(el.sheetWho, 'click', e => {
       const b = e.target.closest('[data-who]');
