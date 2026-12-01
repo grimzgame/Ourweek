@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="18" />
+<meta name="app-build" content="19" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=18" />
+<link rel="stylesheet" href="css/styles.css?v=19" />
 </head>
 <body>
 <div id="app">
@@ -31,7 +31,7 @@
       <div class="tb-nav-wrap">
         <div class="tb-nav-group">
           <button class="nav-btn" id="prevWeek" type="button" aria-label="이전">‹</button>
-          <button class="month-label" id="monthLabel" type="button" title="이번 주/이번 달로">2026년 12월</button>
+          <button class="month-label" id="monthLabel" type="button" title="짧게 누르면 오늘로 · 길게 누르면 연·월로 이동">2026년 12월</button>
           <button class="nav-btn" id="nextWeek" type="button" aria-label="다음">›</button>
         </div>
       </div>
@@ -40,6 +40,7 @@
     <div class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 방식">
       <button type="button" role="tab" data-view="week" aria-selected="true">주간</button>
       <button type="button" role="tab" data-view="month" aria-selected="false">월간</button>
+      <button type="button" role="tab" data-view="album" aria-selected="false">앨범</button>
     </div>
 
     <div class="tb-right">
@@ -90,7 +91,9 @@
       </div>
     </section>
 
-    <p class="hint">
+    <section class="album" id="album" hidden aria-label="앨범"></section>
+
+    <p class="hint" id="mainHint">
       요일 옆 <kbd>＋</kbd> 로 일정 추가 · 끌어서 옮기기 · 모바일은 길게 눌러 끌기
     </p>
   </main>
@@ -217,6 +220,43 @@
   <div class="sheet-foot">
     <span class="sheet-meta" id="deleteMeta">지운 뒤에도 실행 취소로 되돌릴 수 있어요</span>
     <button class="ghost-btn" id="deleteCancel" type="button">취소</button>
+  </div>
+</section>
+
+<!-- 연·월 바로 가기 (날짜 글자를 길게 누르면) -->
+<div class="backdrop" id="jumpBackdrop" hidden></div>
+<section class="sheet sheet-jump" id="jumpSheet" role="dialog" aria-modal="true" aria-labelledby="jumpTitle" hidden>
+  <div class="sheet-top">
+    <h2 class="sheet-title-static" id="jumpTitle">연·월로 바로 가기</h2>
+    <button class="icon-btn sheet-close" id="jumpClose" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="sheet-body jump-body">
+    <div class="jump-year">
+      <button class="nav-btn jump-year-btn" id="jumpPrevYear" type="button" aria-label="이전 해">‹</button>
+      <span class="jump-year-label" id="jumpYearLabel">2026년</span>
+      <button class="nav-btn jump-year-btn" id="jumpNextYear" type="button" aria-label="다음 해">›</button>
+    </div>
+    <div class="jump-grid" id="jumpGrid" role="group" aria-label="월 선택"></div>
+  </div>
+  <div class="sheet-foot sheet-foot-note">
+    <span class="sheet-meta" id="jumpMeta">이번 달은 점으로 표시돼요</span>
+  </div>
+</section>
+
+<!-- 앨범 사진 크게 보기 -->
+<div class="backdrop" id="viewerBackdrop" hidden></div>
+<section class="sheet sheet-viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle" hidden>
+  <div class="viewer-top">
+    <h2 class="viewer-date" id="viewerTitle">12월 1일 (화)</h2>
+    <button class="icon-btn sheet-close" id="viewerClose" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="viewer-body">
+    <div class="viewer-frame" id="viewerFrame"></div>
+    <div class="viewer-text" id="viewerText"></div>
+  </div>
+  <div class="viewer-foot">
+    <span class="sheet-meta" id="viewerMeta"></span>
+    <button class="ghost-btn" id="viewerGotoMonth" type="button">월간에서 보기</button>
   </div>
 </section>
 
@@ -355,8 +395,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=18"></script>
-<script src="js/store.js?v=18"></script>
-<script src="js/app.js?v=18"></script>
+<script src="firebase-config.js?v=19"></script>
+<script src="js/store.js?v=19"></script>
+<script src="js/app.js?v=19"></script>
 </body>
 </html>

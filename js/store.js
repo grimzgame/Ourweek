@@ -522,6 +522,51 @@
     }
   }
 
+  /** 저장된 사진을 날짜 최신순으로 [{ iso, imageDataUrl, caption, updatedAt }] 로 돌려줍니다. */
+  function photosNewest() {
+    return Object.keys(state.photos)
+      .filter(isISO)
+      .sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0; })
+      .map(function (iso) {
+        const p = state.photos[iso];
+        return {
+          iso: iso,
+          imageDataUrl: p.imageDataUrl,
+          caption: p.caption || '',
+          updatedAt: p.updatedAt || '',
+        };
+      });
+  }
+
+  /** 앨범 탭이 보여줄 전체 사진을 불러옵니다.
+   *  - 로컬 모드: 이 기기에 저장된 photos 객체를 그대로 씁니다.
+   *  - Firebase 모드: photos 서브컬렉션 전체를 구독합니다 (달과 상관없이 모아 보기).
+   */
+  function loadAllPhotos() {
+    if (state.mode === 'firebase' && fb && fb.db && state.auth.allowed && fb.photoMonth !== 'all') {
+      if (fb.unsubPhotos) { try { fb.unsubPhotos(); } catch (e) {} fb.unsubPhotos = null; }
+      fb.photoMonth = 'all';
+      try {
+        fb.unsubPhotos = fb.onSnapshot(
+          fb.collection(fb.db, 'planners', fb.roomId, 'photos'),
+          snap => {
+            const next = {};
+            snap.forEach(d => {
+              const p = normalizePhoto(d.data() || {});
+              if (p && isISO(d.id)) next[d.id] = p;
+            });
+            state.photos = next;
+            emit();
+          },
+          err => { console.warn('앨범 사진 불러오기 실패', err); }
+        );
+      } catch (e) {
+        console.warn('앨범 사진 구독 실패', e);
+      }
+    }
+    return photosNewest();
+  }
+
   function persist() {
     if (state.mode === 'firebase' && fb && fb.docRef && state.auth.allowed) {
       clearTimeout(writeTimer);
@@ -1131,6 +1176,8 @@
     setPhoto: setPhoto,
     deletePhoto: deletePhoto,
     loadPhotos: loadPhotos,
+    loadAllPhotos: loadAllPhotos,
+    photosNewest: photosNewest,
     replaceAll: replaceAll,
     resetSample: resetSample,
     clearAll: clearAll,

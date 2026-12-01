@@ -109,6 +109,10 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 
 .tb-left { grid-area: left; display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* 앨범: 화면에 담긴 사진은 달과 상관없이 모여 있으니 연·월 이동(‹ 2026년 12월 ›)은 숨깁니다 */
+.topbar.is-album { grid-template-areas: "left left right" "tabs tabs tabs"; }
+.topbar.is-album .tb-center { display: none; }
 .tb-right { grid-area: right; display: flex; align-items: center; gap: 6px; justify-self: end; }
 
 /* 날짜 줄: ‹ 2026년 12월 › 만 정가운데 (날짜 글자를 누르면 이번 주/이번 달로) */
@@ -183,6 +187,10 @@ input, textarea { font-family: inherit; color: inherit; }
 
 .month-label {
   border: 0;
+  /* 길게 누를 때 글자가 잡히거나 복사·사전 팝업이 뜨지 않게 (짧게=오늘 · 길게=연·월 점프) */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   background: transparent;
   font-size: 13.5px;
   font-weight: 650;
@@ -1386,6 +1394,198 @@ html.modal-open body {
 .photo-actions .photo-delete { color: #B91C1C; }
 .photo-actions .photo-delete:hover { background: transparent; color: #7F1D1D; }
 
+/* ── 앨범 (주간 | 월간 | 앨범) ── */
+
+.album { padding: 2px 2px 8px; -webkit-user-select: none; user-select: none; }
+
+.album-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 10px;
+  border-bottom: 1.5px solid var(--line-bold);
+}
+.album-summary strong { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+.album-summary span { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+.album-group { margin-top: 24px; }
+.album-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px 8px;
+  margin-bottom: 10px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.album-month { font-size: 13px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.album-count { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+
+.album-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+
+.album-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--surface-3);
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-touch-callout: none;
+}
+.album-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.album-cell:hover { border-color: var(--ink); }
+.album-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.album-date {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 1px 4px;
+  background: rgba(255, 255, 255, .92);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+.album-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 16px 42px;
+  text-align: center;
+  border-top: 1.5px solid var(--line-bold);
+  border-bottom: 1.5px solid var(--line-mid);
+}
+.album-empty-mark {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  background: var(--surface-3);
+  color: var(--ink-3);
+}
+.album-empty strong { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; }
+.album-empty p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--ink-3); }
+.album-empty .primary-btn.album-empty-btn {
+  width: auto;
+  height: 38px;
+  margin-top: 8px;
+  padding: 0 20px;
+  border-radius: 0;
+}
+
+/* ── 연·월 바로 가기 (날짜 글자를 길게 누르면) ── */
+
+.sheet-jump { width: min(360px, calc(100vw - 32px)); }
+.jump-body { padding: 14px 18px 16px; }
+.jump-year {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line-3);
+}
+.jump-year-btn { width: 30px; height: 30px; font-size: 19px; color: var(--ink-2); }
+.jump-year-label {
+  min-width: 76px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.jump-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.jump-month {
+  position: relative;
+  height: 44px;
+  padding: 0;
+  border: 1.5px solid var(--line-mid);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.jump-month:hover { border-color: var(--ink); color: var(--ink); }
+.jump-month.is-viewing { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 750; }
+.jump-month.is-this::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ink);
+}
+.jump-month.is-viewing.is-this::after { background: #fff; }
+.jump-month:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* ── 앨범 사진 크게 보기 ── */
+
+.sheet-viewer { width: min(460px, calc(100vw - 32px)); }
+.viewer-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 10px;
+  border-bottom: 1.5px solid var(--line-bold);
+}
+.viewer-date {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viewer-body { padding: 14px 18px 4px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.viewer-frame { width: 100%; aspect-ratio: 1 / 1; background: var(--surface-3); overflow: hidden; }
+.viewer-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.viewer-text:empty { display: none; }
+.viewer-cap-label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--ink-4);
+}
+.viewer-caption {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.viewer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px 14px;
+  border-top: 1.5px solid var(--line-bold);
+}
+
 /* 사진 자르기 */
 .sheet-crop { width: min(420px, calc(100vw - 32px)); }
 .crop-body { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
@@ -1725,6 +1925,21 @@ html.modal-open body {
   .photo-caption { font-size: 16px; padding-bottom: 8px; }
   .photo-actions { margin-top: 2px; }
   .crop-stage { width: min(300px, calc(100vw - 76px)); }
+
+  /* 앨범: 모바일은 3열 */
+  .album { padding: 2px 0 6px; }
+  .album-group { margin-top: 18px; }
+  .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .album-cell { border-color: var(--line); }
+  .album-date { left: 4px; bottom: 4px; font-size: 9.5px; }
+  .album-empty { padding: 44px 12px 34px; }
+
+  /* 연·월 바로 가기 · 사진 크게 보기: 바텀시트 톤 유지 */
+  .jump-body { padding: 12px 16px 14px; }
+  .viewer-top { padding: 8px 16px 8px; }
+  .viewer-body { padding: 12px 16px 2px; }
+  .viewer-foot { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .viewer-foot .ghost-btn { min-height: var(--tap); padding: 0 16px; }
 
   /* 월간 아래 인라인 일간 패널 */
   .day-inline { margin-top: 20px; padding: 14px 0 12px; box-shadow: none; }
