@@ -12,7 +12,6 @@
   const DAY_EN_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const PERSON_LABEL = { kevin: '병천', heechan: '희찬', both: '같이' };
   const ROUTINE_LABEL = { weekly: '매주', monthly: '매달' };
-  const MEMO_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 1.7l2 2-6 6-2.6.6.6-2.6z"/></svg>';
 
   const view = {
     mode: 'week',        // 'week' | 'month'
@@ -293,9 +292,6 @@
       : '<span class="task-time is-empty" aria-hidden="true"></span>');
     if (routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
     bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
-    if (t.memo) {
-      bits.push('<span class="task-memo-mark" title="메모 있음">' + MEMO_ICON + '</span>');
-    }
     return '<li class="task' + (done ? ' is-done' : '') + (routine ? ' is-routine' : '') +
       '" role="button" tabindex="0" data-task-id="' + t.id + '" data-occur="' + iso +
       '" data-who="' + t.who + '" data-routine="' + (routine ? 'routine' : 'normal') +
@@ -361,8 +357,7 @@
       return '<button class="' + cls.join(' ') + '" type="button" data-goto="' + iso + '" aria-label="' +
         formatDate(iso) + '">' +
         '<span class="ws-name">' + DAY_EN_SHORT[d.getDay()] + '</span>' +
-        '<span class="ws-num">' + d.getDate() + '</span>' +
-        '<span class="ws-dot"></span></button>';
+        '<span class="ws-num">' + d.getDate() + '</span></button>';
     }).join('');
   }
 
@@ -619,7 +614,7 @@
     if (routine) S.updateTask(t.id, { routine: routine });
     const date = view.sheetNew.date;
     closeSheet(true);
-    toast(formatDate(date) + '에 추가했어요', '실행취소', function () { S.deleteTask(t.id); });
+    toast(formatDate(date) + '에 추가했어요', '취소', function () { S.deleteTask(t.id); });
   }
 
   function renderRoutineBox(t) {
@@ -931,7 +926,7 @@
     const prevCopy = prev ? { imageDataUrl: prev.imageDataUrl, caption: prev.caption } : null;
     S.setPhoto(iso, { imageDataUrl: url });
     closeCrop();
-    toast(dateShort(iso) + ' 사진을 넣었어요 · 약 ' + kb + 'KB', '실행취소', function () {
+    toast(dateShort(iso) + ' 사진을 넣었어요 · 약 ' + kb + 'KB', '취소', function () {
       if (prevCopy) S.setPhoto(iso, prevCopy); else S.deletePhoto(iso);
     });
   }
@@ -1148,7 +1143,7 @@
     if (target.place.date && from && from.date === target.place.date && !target.beforeId) return;
 
     S.moveTask(tx.id, target.place, target.beforeId);
-    toast('옮겼어요 · ' + formatDate(target.place.date), '실행취소', function () {
+    toast('옮겼어요', '취소', function () {
       if (prev && prev.date) S.moveTask(tx.id, { date: prev.date });
     });
   }
@@ -1376,7 +1371,7 @@
       if (del) {
         if (!armButton(del, '정말 지울까요?')) return;
         const prev = S.deletePhoto(iso);
-        if (prev) toast('사진을 지웠어요', '실행취소', function () { S.setPhoto(iso, prev); });
+        if (prev) toast('사진을 지웠어요', '취소', function () { S.setPhoto(iso, prev); });
       }
     });
     on(el.dayPhoto, 'change', e => {
@@ -1522,7 +1517,7 @@
       if (!view.sheetId) return;
       const d = el.quickDate.value;
       if (!d) return;
-      moveSheetTask({ date: d }, formatDate(d) + '로 옮겼어요');
+      moveSheetTask({ date: d }, '옮겼어요');
     });
 
     /* 루틴 회차 이동 질문 */
@@ -1540,7 +1535,7 @@
       const removed = S.deleteTask(id);
       closeSheet(true);
       if (removed) {
-        toast(wasRoutine ? '루틴을 삭제했어요' : '삭제했어요', '실행취소', () => { S.restoreTask(removed); });
+        toast(wasRoutine ? '루틴을 삭제했어요' : '삭제했어요', '취소', () => { S.restoreTask(removed); });
       }
     });
 
@@ -1665,7 +1660,7 @@
     S.moveTask(id, place);
     el.quickDate.value = place.date || '';
     updateSheetMeta();
-    toast(message, '실행취소', () => {
+    toast(message, '취소', () => {
       if (prev.date) S.moveTask(id, { date: prev.date });
       updateSheetMeta();
     });
@@ -1715,10 +1710,9 @@
       flushSheet();
       closeSheet(true);
     }
-    const where = p.place.date ? formatDate(p.place.date) : '메모';
     toast(
-      mode === 'series' ? '루틴 전체를 ' + where + '로 옮겼어요' : where + '로 이 날만 옮겼어요',
-      '실행취소',
+      mode === 'series' ? '모든 루틴을 옮겼어요' : '이 날만 옮겼어요',
+      '취소',
       function () { S.undoRoutineMove(p.id, result); }
     );
   }
