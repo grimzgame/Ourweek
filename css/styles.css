@@ -167,6 +167,8 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .dday:hover { color: var(--ink); }
 .dday-label { max-width: 92px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+/* 디데이 이름은 표시하지 않고 노란 하트 + 날짜만 (칸이 넉넉해져 제목도 잘리지 않음) */
+.dday-label:empty { display: none; }
 .dday-value {
   font-weight: 700;
   letter-spacing: -.01em;
@@ -552,25 +554,44 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .task.task-anniv:hover { background: transparent; }
 .task-anniv .anniv-pin {
+  /* 일반 줄의 체크박스(◯)와 같은 15px 칸 — ◆를 그 안에 가운데로 */
   flex: none;
+  width: 15px; height: 15px;
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+.task-anniv .anniv-pin::before {
+  content: "";
   width: 7px; height: 7px;
-  margin-top: 4px;
-  background: var(--accent, #BE185D);
+  background: #F59E0B;
   transform: rotate(45deg);
 }
 .task-anniv .anniv-badge {
+  /* 일반 줄의 시간 칸(34px)과 같은 폭 — 아래 일정 필 시작선이 세로로 맞습니다 */
   flex: none;
+  width: 34px;
+  max-width: 34px;
+  box-sizing: border-box;
+  text-align: center;
   font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0;
-  line-height: 12px;
-  color: var(--accent, #BE185D);
-  background: var(--surface, #fff);
-  border: 1px solid var(--edge, #F9A8D4);
-  padding: 0 2px;
+  line-height: 14px;
+  color: #B45309;
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  padding: 0;
   margin-top: 1px;
 }
-.task-anniv .task-title { font-weight: 400; }
+/* 같이(❤️) 아이콘 대신 제목 앞에 노란 하트(💛)를 씁니다 */
+.task.task-anniv .task-title::before { content: none; }
+.task-anniv .task-title,
+.task-anniv .task-title .task-text { font-weight: 400; }
+/* 디데이 줄의 제목 필도 노란 파스텔 */
+.task.task-anniv .task-title { background: #FEF3C7; color: #111827; }
 .task-anniv .anniv-mark {
   flex: none;
   font-size: 9px;
@@ -723,7 +744,8 @@ input, textarea { font-family: inherit; color: inherit; }
 .month {
   background: transparent;
   border: 0;
-  border-top: 1.5px solid var(--ink);
+  /* 위쪽 선은 헤더(topbar)의 아래 선 하나로만 — 달력 위 검은 줄이 두 줄로 보이지 않게 */
+  border-top: 0;
   border-radius: 0;
   overflow: hidden;
 }
@@ -752,7 +774,8 @@ input, textarea { font-family: inherit; color: inherit; }
 
 .mcell {
   appearance: none;
-  text-align: left;
+  /* 달력 칸 안은 날짜·공휴일·일정 라벨 모두 가운데 정렬 */
+  text-align: center;
   border: 0;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -760,7 +783,7 @@ input, textarea { font-family: inherit; color: inherit; }
   padding: 7px 7px 6px;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 4px;
   cursor: pointer;
   min-width: 0;
@@ -779,6 +802,8 @@ input, textarea { font-family: inherit; color: inherit; }
 .mcell.is-holiday .mcell-num { color: #B91C1C; }
 .mcell-holiday {
   display: block;
+  width: 100%;
+  text-align: center;
   font-size: 8.5px;
   font-weight: 700;
   letter-spacing: -.02em;
@@ -790,7 +815,7 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .mcell.is-out.is-sun .mcell-num, .mcell.is-out.is-sat .mcell-num { color: var(--ink-4); }
 
-.mcell-top { display: flex; align-items: center; gap: 4px; }
+.mcell-top { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; position: relative; }
 .mcell-num {
   font-size: 12.5px;
   font-weight: 600;
@@ -812,17 +837,23 @@ input, textarea { font-family: inherit; color: inherit; }
   padding: 0;
 }
 .mcell-count {
-  margin-left: auto;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-left: 0;
   font-size: 9.5px;
   font-weight: 500;
   color: var(--ink-4);
   font-variant-numeric: tabular-nums;
 }
 
-.mcell-chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
+.mcell-chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; align-items: center; }
 .chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 3px;
   max-width: 100%;
   padding: 1.5px 6px;
@@ -838,7 +869,9 @@ input, textarea { font-family: inherit; color: inherit; }
 .chip-text { overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0; padding-right: .5px; }
 .chip[data-done="true"] { opacity: .55; }
 .chip[data-done="true"] .chip-text { text-decoration: line-through; }
-.chip-more { font-size: 9.5px; color: var(--ink-4); padding-left: 3px; font-variant-numeric: tabular-nums; }
+/* 디데이 기념일 라벨 — 같이(분홍)와 겹치지 않게 노란 파스텔 */
+.chip.chip-anniv { background: #FEF3C7; color: #111827; }
+.chip-more { font-size: 9.5px; color: var(--ink-4); padding-left: 0; width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* 달력 칸에 은은하게 깔리는 그날의 사진 */
 .mcell { position: relative; }
@@ -1055,7 +1088,8 @@ html.modal-open body {
 .seg-routine button.is-active { background: var(--ink); color: #fff; box-shadow: none; }
 
 /* 시간 옆 매주 · 매달 체크 (주간 보드 일정 체크와 같은 동그라미) */
-.field-time { gap: 10px; }
+/* 시트 안 모든 줄: 라벨(52px) + 같은 간격(12px) → 시간·누구·옮기기 시작선이 일직선 */
+.field-time { gap: 12px; }
 .routine-checks {
   display: flex; align-items: center; gap: 10px; flex: none;
   /* 선택되면 지금 담당자의 루틴 색(파스텔)으로 칠합니다 */
@@ -1121,8 +1155,8 @@ html.modal-open body {
 .color-hint-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 누구 — 라벨 + 인물 버튼 + 오른쪽 색 표시를 한 줄에 */
-.field-who { gap: 8px; align-items: center; }
-.field-who .field-label { width: auto; }
+.field-who { gap: 12px; align-items: center; }
+.field-who .field-label { width: 52px; }
 .who-row {
   display: flex;
   align-items: center;
@@ -1520,7 +1554,7 @@ html.modal-open body {
   background: var(--ink);
   color: #fff;
   border-radius: 14px;
-  padding: 9px 10px 9px 14px;
+  padding: 8px 9px 8px 14px;
   font-size: 12px;
   display: flex;
   align-items: center;
@@ -1529,19 +1563,32 @@ html.modal-open body {
   opacity: 0;
   transition: opacity .18s ease, transform .2s ease;
   max-width: calc(100vw - 32px);
+  white-space: nowrap;
 }
 .toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+.toast-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
 .toast-action {
   border: 1px solid rgba(255,255,255,.5);
   background: rgba(255,255,255,.16);
   color: #fff;
   border-radius: 999px;
   pointer-events: auto;   /* '취소'만 직접 누를 수 있게 */
-  padding: 4px 9px;
+  /* '취소' 두 글자가 두 줄로 꺾이지 않고 약아원 안에 한 줄로 들어가게 */
+  flex: none;
+  white-space: nowrap;
+  line-height: 1;
+  padding: 6px 13px;
   font-size: 11.5px;
   cursor: pointer;
 }
 .toast-action:hover { background: rgba(255,255,255,.26); }
+.toast-action[hidden] { display: none; }
 
 /* ───────── 모바일 ───────── */
 
@@ -1633,13 +1680,15 @@ html.modal-open body {
 
   /* 월간: 한눈에 — 미니 라벨 + 살짝 사진 */
   .month-grid { grid-auto-rows: minmax(74px, auto); }
-  .mcell { padding: 4px 3px 4px; align-items: stretch; gap: 3px; }
+  .mcell { padding: 4px 3px 4px; align-items: center; gap: 3px; }
   .mcell-top { gap: 2px; width: 100%; justify-content: center; }
   .mcell-count { display: none; }
   .mcell-num { font-size: 11.5px; }
   .mcell.is-today .mcell-num { width: 18px; min-width: 18px; height: 18px; font-size: 11.5px; }
-  .mcell-chips { display: flex; flex-direction: column; gap: 1.5px; align-items: flex-start; }
+  .mcell-chips { display: flex; flex-direction: column; gap: 1.5px; align-items: center; }
   .chip { font-size: 8.5px; padding: 1px 5px; gap: 1px; line-height: 1.28; }
+  /* 좁은 칸에서도 '💛 D+300'이 잘리지 않게 기념일 라벨만 살짝 좁게 */
+  .chip.chip-anniv { font-size: 8px; padding: 1px 3px; gap: 0; letter-spacing: -.03em; }
   .chip-more { font-size: 8px; padding-left: 0; text-align: right; }
   .mcell-dots { display: none; }
   .mcell.has-photo::after { background: linear-gradient(180deg, rgba(255,255,255,.8) 0%, rgba(255,255,255,.4) 100%); }
@@ -1658,7 +1707,7 @@ html.modal-open body {
   .crop-stage { width: min(300px, calc(100vw - 76px)); }
 
   /* 월간 아래 인라인 일간 패널 */
-  .day-inline { margin-top: 20px; padding: 14px 13px 12px; box-shadow: 4px 4px 0 rgba(17, 24, 39, .06); }
+  .day-inline { margin-top: 20px; padding: 14px 0 12px; box-shadow: none; }
   .day-inline .task .task-title { font-size: 13.5px; }
 
   .hint { display: none; }
@@ -1690,9 +1739,10 @@ html.modal-open body {
   .sheet-foot-btns { gap: 10px; }
   .seg button { min-height: 36px; }
   .quick-btn { min-height: 38px; display: inline-flex; align-items: center; }
-  .field { padding: 10px 0; }
+  /* 시트 안 모든 줄: 라벨 46px + 같은 간격 10px (시간·누구·옮기기 시작선 일치) */
+  .field { padding: 10px 0; gap: 10px; }
   .field-label { width: 46px; font-size: 10.5px; }
-  .field-time { gap: 8px; }
+  .field-who .field-label { width: 46px; }
   .time-input { max-width: 110px; }
   .seg button { padding: 6px 12px; font-size: 12.5px; }
   .quick-btn { padding: 7px 13px; font-size: 12px; }
@@ -1706,8 +1756,7 @@ html.modal-open body {
   .pill { font-size: 11px; padding: 5px 4px; }
   .dday-label { display: none; }
   .viewtabs button { padding: 5px 9px; font-size: 11.5px; }
-  /* 시트: 누구 라벨 + 인물 버튼 + 색 표시를 좁은 화면에서도 한 줄에 */
-  .field-who { gap: 6px; }
+  /* 시트: 누구 라벨 + 인물 버튼 + 색 표시를 좁은 화면에서도 한 줄에 (라벨·간격은 위와 동일) */
   .seg-who button { padding: 5px 9px; }
   .who-row { gap: 6px; }
 }

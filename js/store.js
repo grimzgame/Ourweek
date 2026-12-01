@@ -120,6 +120,8 @@
         excludedDates: routine
           ? Array.from(new Set(Array.isArray(t.excludedDates) ? t.excludedDates.filter(isISO) : [])).sort()
           : [],
+        // '이 날 이후 루틴 삭제' 로 정한 마지막 회차 (이 날까지만 반복)
+        untilDate: routine && isISO(t.untilDate) ? t.untilDate : null,
         order: typeof t.order === 'number' && isFinite(t.order) ? t.order : 0,
         createdAt: t.createdAt || new Date().toISOString(),
         updatedAt: t.updatedAt || t.createdAt || new Date().toISOString(),
@@ -135,6 +137,7 @@
   function occursOn(t, iso) {
     if (!t || !t.routine || !t.date || !isISO(iso)) return false;
     if (iso < t.date) return false;
+    if (t.untilDate && isISO(t.untilDate) && iso > t.untilDate) return false;
     if ((t.excludedDates || []).indexOf(iso) >= 0) return false;
     if (t.routine === 'weekly') {
       return parseISO(t.date).getDay() === parseISO(iso).getDay();
@@ -339,6 +342,8 @@
   let fb = null;          // firebase handles
   let writeTimer = null;
   let emiting = false;
+  /* Firestore 첫 스냅샷을 받기 전에는 절대 원격을 덮어쓰지 않습니다 (샘플 데이터로 DB 가 날아가는 사고 방지) */
+  let remoteLoaded = false;
 
   function emit() {
     if (emiting) return;
@@ -531,6 +536,8 @@
   /* ── Firebase ── */
   async function pushRemote() {
     if (!fb || !fb.docRef) return;
+    // 원격 문서를 한 번이라도 읽어오기 전의 쓰기는 버립니다.
+    if (!remoteLoaded) return;
     try {
       await fb.setDoc(fb.docRef, {
         tasks: state.data.tasks,
@@ -606,6 +613,7 @@
         };
         emit();
         if (!allowed) {
+          remoteLoaded = false;
           if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
           if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
           fb.photoMonth = null;
@@ -632,6 +640,8 @@
     emit();
     fb.unsubDoc = fb.onSnapshot(fb.docRef, snap => {
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
+      // 첫 스냅샷을 받은 뒤부터 원격 쓰기를 허용합니다.
+      remoteLoaded = true;
       if (snap.exists()) {
         const remote = normalize(snap.data());
         state.data = remote;
@@ -674,6 +684,7 @@
   async function signOutUser() {
     if (!fb) return;
     try { await fb.signOut(fb.auth); } catch (e) { console.warn(e); }
+    remoteLoaded = false;
     if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
     if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
     fb.photoMonth = null;
@@ -784,6 +795,9 @@
       }
       else if (k === 'completedDates') {
         t.completedDates = Array.isArray(patch.completedDates) ? patch.completedDates.filter(isISO).sort() : [];
+      }
+      else if (k === 'untilDate') {
+        t.untilDate = isISO(patch.untilDate) ? patch.untilDate : null;
       }
       else if (k === 'order') {
         t.order = typeof patch.order === 'number' && isFinite(patch.order) ? patch.order : t.order;
@@ -981,6 +995,42 @@
     });
   }
 
+  /**
+   * '이 날 이후 루틴 삭제'
+   * occDate 부터 반복을 멈춥니다 (마지막 회차 = occDate 하루 전).
+   * 지난 회차(완료·예외 기록)는 그대로 남기고, occDate 이후 기록만 정리합니다.
+   * occDate 가 첫 날이면 지울 과거가 없으니 전체 삭제와 같게 처리합니다.
+   */
+  function deleteRoutineFrom(id, occDate) {
+    const t = findTask(id);
+    if (!t || !t.routine || !isISO(occDate)) return null;
+    if (occDate <= t.date) {
+      const removed = deleteTask(id);
+      return removed ? { id: id, iso: occDate, all: true, removed: removed } : null;
+    }
+    const prev = {
+      untilDate: t.untilDate || null,
+      completedDates: (t.completedDates || []).slice(),
+      excludedDates: (t.excludedDates || []).slice(),
+    };
+    t.untilDate = addDaysISO(occDate, -1);
+    t.completedDates = (t.completedDates || []).filter(d => d < occDate);
+    t.excludedDates = (t.excludedDates || []).filter(d => d < occDate);
+    t.updatedAt = new Date().toISOString();
+    touch();
+    return { id: id, iso: occDate, all: false, prev: prev };
+  }
+
+  function undoRoutineFromDelete(id, result) {
+    if (!result) return null;
+    if (result.all) { restoreTask(result.removed); return findTask(id) || null; }
+    return updateTask(id, {
+      untilDate: result.prev.untilDate,
+      completedDates: result.prev.completedDates,
+      excludedDates: result.prev.excludedDates,
+    });
+  }
+
   function updateSettings(patch) {
     const next = Object.assign({}, patch || {});
     delete next.dday;
@@ -1031,15 +1081,21 @@
       }
     } catch (e) { /* 무시 */ }
 
-    state.data = readLocal();
-    if (!state.data) {
-      state.data = buildSample();
-      writeLocal();
-    }
-    state.photos = readPhotosLocal();
-
     const cfg = window.PLANNER_FIREBASE_CONFIG || {};
     const configured = !!(cfg.apiKey && cfg.projectId && cfg.appId);
+
+    state.data = readLocal();
+    if (!state.data) {
+      if (configured) {
+        // 동기화 모드: 샘플로 채우지 않고 빈 상태에서 첫 스냅샷을 기다립니다.
+        // (샘플 → Firestore 덮어쓰기 사고 방지)
+        state.data = normalize({ settings: DEFAULT_SETTINGS, tasks: [] });
+      } else {
+        state.data = buildSample();
+        writeLocal();
+      }
+    }
+    state.photos = readPhotosLocal();
     if (configured) {
       initFirebase(cfg);
     } else {
@@ -1067,6 +1123,8 @@
     undoRoutineMove: undoRoutineMove,
     deleteRoutineOccurrence: deleteRoutineOccurrence,
     undoRoutineOccurrenceDelete: undoRoutineOccurrenceDelete,
+    deleteRoutineFrom: deleteRoutineFrom,
+    undoRoutineFromDelete: undoRoutineFromDelete,
     updateSettings: updateSettings,
     photoFor: photoFor,
     photosInMonth: photosInMonth,

@@ -7,15 +7,15 @@
  *    옛 버전 캐시는 activate 에서 전부 지웁니다.
  */
 const VERSION = 'v15';
-const CACHE = 'ourweek-v15';   // 버전 올릴 때 여기와 index.html 의 ?v= 를 함께 올립니다
+const CACHE = 'ourweek-v16';   // 버전 올릴 때 여기와 index.html 의 ?v= 를 함께 올립니다
 
 const SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=15',
-  './js/app.js?v=15',
-  './js/store.js?v=15',
-  './firebase-config.js?v=15',
+  './css/styles.css?v=16',
+  './js/app.js?v=16',
+  './js/store.js?v=16',
+  './firebase-config.js?v=16',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

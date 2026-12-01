@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="15" />
+<meta name="app-build" content="16" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=15" />
+<link rel="stylesheet" href="css/styles.css?v=16" />
 </head>
 <body>
 <div id="app">
@@ -209,6 +209,10 @@
         <span class="move-opt-title">이 날만 삭제</span>
         <span class="move-opt-sub" id="deleteOccurrenceSub"></span>
       </button>
+      <button class="move-opt" id="deleteFrom" type="button">
+        <span class="move-opt-title">이 날 이후 루틴 삭제</span>
+        <span class="move-opt-sub" id="deleteFromSub"></span>
+      </button>
       <button class="move-opt move-opt-danger" id="deleteSeries" type="button">
         <span class="move-opt-title">전체 루틴 삭제</span>
         <span class="move-opt-sub" id="deleteSeriesSub"></span>
@@ -357,8 +361,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=15"></script>
-<script src="js/store.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="firebase-config.js?v=16"></script>
+<script src="js/store.js?v=16"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>

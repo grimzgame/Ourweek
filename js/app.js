@@ -31,7 +31,7 @@
   };
 
   const el = {};
-  const BUILD = '15';
+  const BUILD = '16';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -53,6 +53,8 @@
     function fire() {
       const now = Date.now();
       if (now - last < 450) return;
+      // 주/달을 쓸어 넘긴 직후의 누르기는 무시합니다
+      if (now - monthSwipe.firedAt < 400) return;
       last = now;
       handler();
     }
@@ -91,33 +93,49 @@
     return S.tasksOn(iso);
   }
 
-  /* ── 함께한 날 기념일 (D+100, D+200 … / 1주년, 2주년 …) ──
-   * 저장하지 않고 그릴 때마다 디데이 설정에서 계산합니다.
-   * 설정에서 날짜·이름을 바꾸면 바로 반영됩니다. */
+  /* ── 디데이 기념일 (💛 D+100, 💛 D+200 … / 1주년도 💛 D+365) ──
+   * 저장하지 않고 그릴 때마다 디데이 설정에서 계산합니다. 디데이 날짜를 바꾸면 바로 반영됩니다.
+   * 이름표(라벨)와 대괄호는 붙이지 않고, 노란 하트 + 날짜만 보여줍니다. */
   function anniversaryTasks(iso) {
     const data = S.get();
     const dday = (data && data.settings && data.settings.dday) || {};
     if (!dday.date || !U.isISO(dday.date) || !iso) return [];
-    const name = String(dday.label || '').trim() || '함께한 날';
     const start = U.parseISO(dday.date);
     const day = U.parseISO(iso);
     const diff = U.diffDays(dday.date, iso);
     const out = [];
-    if (diff > 0 && diff % 100 === 0) {
-      const key = 'D+' + diff;
-      out.push({ id: 'anniv-d' + diff, virtual: true, badge: '기념일', mark: key, title: '[' + key + '] ' + name, who: 'both' });
-    }
+    const add = (id, key) => out.push({
+      id: id, virtual: true, badge: '기념일', mark: key,
+      title: '💛 ' + key, who: 'both'
+    });
+    if (diff > 0 && diff % 100 === 0) add('anniv-d' + diff, 'D+' + diff);
     const years = day.getFullYear() - start.getFullYear();
-    if (years > 0 && day.getMonth() === start.getMonth() && day.getDate() === start.getDate()) {
-      const key = years + '주년';
-      out.push({ id: 'anniv-y' + years, virtual: true, badge: '기념일', mark: key, title: '[' + key + '] ' + name, who: 'both' });
+    if (diff > 0 && years > 0 && day.getMonth() === start.getMonth() && day.getDate() === start.getDate() && !out.length) {
+      add('anniv-y' + years, 'D+' + diff);
     }
     return out;
   }
 
-  /** 그 날 화면에 보일 목록 = 자동 기념일 + 저장된 할 일 */
+  /** 그 날 화면에 보일 목록 = 시스템 생일 + 디데이 기념일 + 저장된 할 일 */
   function withAnniversaries(iso) {
-    return anniversaryTasks(iso).concat(dayList(iso));
+    return birthdayTasks(iso).concat(anniversaryTasks(iso)).concat(dayList(iso));
+  }
+
+  /* ── 시스템 기본 생일 (매년 반복 · 저장하지 않음) ── */
+  const SYSTEM_BIRTHDAYS = [
+    { month: 1, day: 21, id: 'birth-heechan', title: '🎂 희찬 생일', badge: '생일' },
+    { month: 9, day: 24, id: 'birth-kevin', title: '🎂 병천 생일', badge: '생일' },
+  ];
+
+  function birthdayTasks(iso) {
+    if (!iso) return [];
+    const d = U.parseISO(iso);
+    return SYSTEM_BIRTHDAYS
+      .filter(b => d.getMonth() + 1 === b.month && d.getDate() === b.day)
+      .map(b => ({
+        id: b.id, virtual: true, badge: b.badge, mark: b.badge,
+        title: b.title, who: 'both'
+      }));
   }
 
   function isVisible(t, iso) {
@@ -162,6 +180,7 @@
     'moveBackdrop', 'moveSheet', 'moveTitle', 'moveContext', 'moveDesc', 'moveException', 'moveExceptionSub',
     'moveSeries', 'moveSeriesSub', 'moveMeta', 'moveClose', 'moveCancel',
     'deleteBackdrop', 'deleteSheet', 'deleteContext', 'deleteDesc', 'deleteOccurrence', 'deleteOccurrenceSub',
+    'deleteFrom', 'deleteFromSub',
     'deleteSeries', 'deleteSeriesSub', 'deleteMeta', 'deleteClose', 'deleteCancel',
     'settingsBackdrop', 'settings', 'settingsClose', 'setTitle', 'setWeekStart', 'setDdayLabel', 'setDdayDate',
     'setHideDone', 'colorLegend', 'setSyncDot', 'setSyncTitle', 'setSyncDesc', 'syncAccount', 'syncEmail', 'signOutBtn',
@@ -231,8 +250,8 @@
     if (diff === 0) value = 'D-DAY';
     else if (diff > 0) value = 'D-' + diff;
     else value = 'D+' + Math.abs(diff);
-    el.ddayLabel.textContent = dday.label || '디데이';
-    el.ddayValue.textContent = value;
+    el.ddayLabel.textContent = '';
+    el.ddayValue.textContent = '💛 ' + value;
     el.ddayBadge.title = (dday.label || '디데이') + ' · ' + formatDate(dday.date) + ' (눌러서 변경)';
   }
 
@@ -423,13 +442,15 @@
       if (!node.clientWidth) return;
       node.textContent = full;
       if (node.scrollWidth <= node.clientWidth + 0.5) return;
-      let lo = 0, hi = full.length;
+      // 이모지(💛)가 반으로 잘리지 않도록 글자 단위(코드 포인트)로 자릅니다.
+      const chars = Array.from(full);
+      let lo = 0, hi = chars.length;
       while (lo < hi) {
         const mid = Math.ceil((lo + hi) / 2);
-        node.textContent = full.slice(0, mid);
+        node.textContent = chars.slice(0, mid).join('');
         if (node.scrollWidth <= node.clientWidth + 0.5) lo = mid; else hi = mid - 1;
       }
-      node.textContent = full.slice(0, Math.max(1, lo));
+      node.textContent = chars.slice(0, Math.max(1, lo)).join('');
       const chip = node.closest('.chip');
       if (chip) chip.title = full;
     });
@@ -466,7 +487,7 @@
       if (photo) cls.push('has-photo');
 
       const chips = all.slice(0, max).map(t =>
-        '<span class="chip" data-who="' + t.who + '" data-routine="' + (t.routine ? 'routine' : 'normal') + '"' +
+        '<span class="chip' + (t.virtual ? ' chip-anniv' : '') + '" data-who="' + t.who + '" data-routine="' + (t.routine ? 'routine' : 'normal') + '"' +
         ' data-done="' + S.isDoneOn(t, iso) + '">' +
         '<span class="chip-text">' + esc(t.title) + '</span></span>').join('');
       const more = all.length > max ? '<span class="chip-more">+' + (all.length - max) + '</span>' : '';
@@ -752,9 +773,8 @@
     });
     if (!t) return;
     if (routine) S.updateTask(t.id, { routine: routine });
-    const date = view.sheetNew.date;
     closeSheet(true);
-    toast(formatDate(date) + '에 추가했어요', '취소', function () { S.deleteTask(t.id); });
+    toast('추가!', '취소', function () { S.deleteTask(t.id); });
   }
 
   /** 매주·매달 체크 상태와 색 힌트를 현재 일정에 맞춥니다. */
@@ -792,7 +812,7 @@
     el.quickDate.value = now.date || '';
     renderRoutineChecks(now);
     updateSheetMeta();
-    if (was !== freq) toast(ROUTINE_LABEL[freq] + ' 반복으로 바꿨어요');
+    if (was !== freq) toast(ROUTINE_LABEL[freq] + ' 반복!');
   }
 
   function renderColorHint(t) {
@@ -1085,19 +1105,13 @@
     const iso = crop.iso;
     const url = cropExport();
     if (!iso || !url) { closeCrop(); return; }
-    const kb = Math.max(1, Math.round(url.length * 0.75 / 1024));
     const prev = S.photoFor(iso);
     const prevCopy = prev ? { imageDataUrl: prev.imageDataUrl, caption: prev.caption } : null;
     S.setPhoto(iso, { imageDataUrl: url });
     closeCrop();
-    toast(dateShort(iso) + ' 사진을 넣었어요 · 약 ' + kb + 'KB', '취소', function () {
+    toast('사진 추가!', '취소', function () {
       if (prevCopy) S.setPhoto(iso, prevCopy); else S.deletePhoto(iso);
     });
-  }
-
-  function dateShort(iso) {
-    const d = U.parseISO(iso);
-    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
 
   /* ═══════════════ 설정 ═══════════════ */
@@ -1518,10 +1532,15 @@
 
     /* 월간: 날짜 누르기 → 아래 패널에 그날 사진·일정 */
     on(el.monthGrid, 'click', e => {
+      // 좌우로 쓸어 넘긴 직후의 누르기는 무시합니다 (달 넘기기 vs 날짜 고르기)
+      if (Date.now() - monthSwipe.firedAt < 400) return;
       const cell = e.target.closest('[data-month-day]');
       if (!cell) return;
       selectDay(cell.getAttribute('data-month-day'));
     });
+
+    /* 주간·월간: 좌우로 쓸어 넘겨 다음 주/달 · 이전 주/달 */
+    bindSwipes();
 
     /* 월간 아래 패널은 보기 전용 — 사진 넣기/바꾸기/삭제와 한 줄 기록만 합니다. */
     on(el.dayPhoto, 'click', e => {
@@ -1535,7 +1554,7 @@
       if (del) {
         if (!armButton(del, '정말 지울까요?')) return;
         const prev = S.deletePhoto(iso);
-        if (prev) toast('사진을 지웠어요', '취소', function () { S.setPhoto(iso, prev); });
+        if (prev) toast('사진 삭제!', '취소', function () { S.setPhoto(iso, prev); });
       }
     });
     on(el.dayPhoto, 'change', e => {
@@ -1681,6 +1700,7 @@
       closeDeletePrompt();
     });
     bindTap(el.deleteOccurrence, () => applyDeletePrompt('occurrence'));
+    bindTap(el.deleteFrom, () => applyDeletePrompt('from'));
     bindTap(el.deleteSeries, () => applyDeletePrompt('series'));
 
     bindTap(el.sheetDelete, () => {
@@ -1696,7 +1716,7 @@
       const removed = S.deleteTask(id);
       closeSheet(true);
       if (removed) {
-        toast('삭제했어요', '취소', () => { S.restoreTask(removed); });
+        toast('삭제!', '취소', () => { S.restoreTask(removed); });
       }
     });
 
@@ -1721,19 +1741,18 @@
     });
     on(el.setHideDone, 'change', () => S.updateSettings({ hideDone: el.setHideDone.checked }));
 
-    on(el.resetSample, 'click', e => {
-      if (armButton(e.currentTarget, '정말 되돌릴까요?')) {
-        S.resetSample();
-        closeSettings();
-        toast('샘플 데이터로 되돌렸어요');
-      }
+    on(el.resetSample, 'click', () => {
+      // 실수로 눌러 DB 가 통째로 바뀌지 않도록 반드시 확인을 거칩니다.
+      if (!window.confirm('샘플 데이터로 되돌릴까요? 지금 적어 둔 일정은 모두 사라집니다.')) return;
+      S.resetSample();
+      closeSettings();
+      toast('샘플 복원!');
     });
-    on(el.clearAll, 'click', e => {
-      if (armButton(e.currentTarget, '정말 다 지울까요?')) {
-        S.clearAll();
-        closeSettings();
-        toast('모두 지웠어요');
-      }
+    on(el.clearAll, 'click', () => {
+      if (!window.confirm('일정을 전부 지울까요? 둘의 플래너에서 모두 사라집니다.')) return;
+      S.clearAll();
+      closeSettings();
+      toast('전체 삭제!');
     });
     on(el.signOutBtn, 'click', () => { closeSettings(); S.signOut(); });
 
@@ -1770,6 +1789,58 @@
         if (data && data.tasks) { S.replaceAll(data); }
       } catch (err) { /* 무시 */ }
     });
+  }
+
+  /* ═══════════════ 쓸어 넘겨 이전/다음 ═══════════════ */
+
+  /* 손가락으로 좌우로 쓸면 주/달을 넘깁니다.
+   * 세로 스크롤·날짜 누르기·일정 드래그와 겹치지 않게 가로로 충분히(50px)
+   * 움직였고 세로보다 뚜렷이 가로일 때(1.35배)만 넘깁니다. 두 손가락은 무시합니다. */
+  const monthSwipe = { x: 0, y: 0, tracking: false, firedAt: 0 };
+
+  function swipeBlocked(kind) {
+    if (kind === 'month' && view.mode !== 'month') return true;
+    if (kind === 'week' && view.mode !== 'week') return true;
+    // 길게 눌러 일정을 옮기는 중에는 넘기지 않습니다
+    // (누르고 있기만 하는 중(drag.tx)은 아직 드래그가 아니므로 허용 —
+    //  손가락이 가로로 움직이면 드래그 대기 자체가 취소됩니다)
+    if (drag.ghost) return true;
+    if (document.body.classList.contains('dragging')) return true;
+    // 시트·모달이 떠 있을 때도 넘기지 않습니다
+    if (document.documentElement.classList.contains('modal-open')) return true;
+    if (view.sheetId || view.deletePrompt || view.movePrompt || view.settingsOpen || view.cropOpen) return true;
+    return false;
+  }
+
+  function bindSwipe(zone, kind) {
+    if (!zone) return;
+    zone.addEventListener('touchstart', e => {
+      monthSwipe.tracking = false;
+      if (swipeBlocked(kind)) return;
+      if (!e.touches || e.touches.length !== 1) return;   // 다중 터치 무시
+      monthSwipe.x = e.touches[0].clientX;
+      monthSwipe.y = e.touches[0].clientY;
+      monthSwipe.tracking = true;
+    }, { passive: true });
+    zone.addEventListener('touchcancel', () => { monthSwipe.tracking = false; }, { passive: true });
+    zone.addEventListener('touchend', e => {
+      const was = monthSwipe.tracking;
+      monthSwipe.tracking = false;
+      if (!was || swipeBlocked(kind)) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.clientX - monthSwipe.x;
+      const dy = t.clientY - monthSwipe.y;
+      if (Math.abs(dx) < 50) return;                      // 살짝 움직인 건 누르기
+      if (Math.abs(dx) <= Math.abs(dy) * 1.35) return;    // 세로 스크롤
+      monthSwipe.firedAt = Date.now();
+      stepBack(dx > 0);                                   // 오른쪽으로 밀면 이전, 왼쪽으로 밀면 다음
+    }, { passive: true });
+  }
+
+  function bindSwipes() {
+    bindSwipe(el.month, 'month');
+    bindSwipe(el.week, 'week');
   }
 
   /* ═══════════════ 이동/전환 ═══════════════ */
@@ -1873,7 +1944,7 @@
       closeSheet(true);
     }
     toast(
-      mode === 'series' ? '모든 루틴을 옮겼어요' : '이 날만 옮겼어요',
+      mode === 'series' ? '전체 루틴 옮겼어요' : '이 날만 옮겼어요',
       '취소',
       function () { S.undoRoutineMove(p.id, result); }
     );
@@ -1890,8 +1961,9 @@
     const active = document.activeElement;
     if (active && active !== document.body && typeof active.blur === 'function') active.blur();
     el.deleteContext.textContent = formatDate(occ) + ' · ' + whoRoutineLabel(t) + ' · ' + routineText(t);
-    el.deleteDesc.textContent = '이 날 회차만 지울지, 루틴 자체를 지울지 골라주세요';
+    el.deleteDesc.textContent = '이 날 회차만 지울지, 이 날부터 멈출지, 루틴 자체를 지울지 골라주세요';
     el.deleteOccurrenceSub.textContent = '이 날 회차만 빼고 ' + routineText(t) + ' 루틴은 그대로 둬요';
+    el.deleteFromSub.textContent = formatDate(occ) + '부터 반복을 멈춰요 (지난 기록은 그대로)';
     el.deleteSeriesSub.textContent = routineText(t) + ' 루틴을 모두 지워요';
     showModal(el.deleteSheet, el.deleteBackdrop);
   }
@@ -1911,8 +1983,18 @@
     if (mode === 'occurrence') {
       const result = S.deleteRoutineOccurrence(p.id, p.occIso);
       if (result) {
-        toast(dateShort(p.occIso) + ' 회차만 삭제했어요', '취소', function () {
+        toast('이 날만 삭제!', '취소', function () {
           S.undoRoutineOccurrenceDelete(p.id, result);
+        });
+      }
+      return;
+    }
+
+    if (mode === 'from') {
+      const result = S.deleteRoutineFrom(p.id, p.occIso);
+      if (result) {
+        toast(result.all ? '전체 루틴 삭제!' : '이 날 이후 삭제!', '취소', function () {
+          S.undoRoutineFromDelete(p.id, result);
         });
       }
       return;
@@ -1920,7 +2002,7 @@
 
     const removed = S.deleteTask(p.id);
     if (removed) {
-      toast('루틴을 삭제했어요', '취소', function () { S.restoreTask(removed); });
+      toast('전체 루틴 삭제!', '취소', function () { S.restoreTask(removed); });
     }
   }
 
