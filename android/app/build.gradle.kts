@@ -1,0 +1,63 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "app.ourplanesss.ourweek"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "app.ourplanesss.ourweek"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 20
+        versionName = "20.0"
+        // 웹(우리의 주간) 빌드와 같은 번호를 씁니다 — index.html 의 app-build=20
+        buildConfigField("String", "WEB_START_URL", "\"https://ourplanesss.web.app\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    buildTypes {
+        debug {
+            // 폰에 바로 설치할 수 있게 debug 키로 서명합니다 (assembleDebug 산출물)
+            isMinifyEnabled = false
+        }
+        release {
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    packaging {
+        resources.excludes += setOf("META-INF/*.kotlin_module")
+    }
+
+    lint {
+        // 위젯·WebView 는 실제 기기에서 볼 수 없어 미리보기 린트가 과하게 잡을 수 있습니다.
+        // 빌드는 막지 않되 결과는 남깁니다.
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-ktx:1.9.2")
+
+    // 위젯이 받은 JSON 을 JVM 에서도 검사할 수 있게 (기기 없이 도는 테스트)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

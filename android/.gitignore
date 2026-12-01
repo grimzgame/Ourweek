@@ -1,0 +1,14 @@
+# Gradle / Android 빌드 산출물
+.gradle/
+build/
+app/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+
+# 서명 키 (디버그 키는 기기마다 자동 생성)
+*.jks
+*.keystore
