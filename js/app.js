@@ -25,12 +25,13 @@
     settingsOpen: false,
     dayIso: null,      // 월간에서 고른 날짜 (아래 패널에 사진·일정을 보여줍니다)
     movePrompt: null,  // 루틴 회차 이동 질문 { id, fromIso, place, fromSheet }
+    deletePrompt: null, // 루틴 삭제 질문 { id, occIso }
     photoIso: null,    // 사진을 넣으려는 날짜
     cropOpen: false,
   };
 
   const el = {};
-  const BUILD = '14';
+  const BUILD = '15';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -160,6 +161,8 @@
     'cropZoom', 'cropMeta', 'cropCancel', 'cropApply',
     'moveBackdrop', 'moveSheet', 'moveTitle', 'moveContext', 'moveDesc', 'moveException', 'moveExceptionSub',
     'moveSeries', 'moveSeriesSub', 'moveMeta', 'moveClose', 'moveCancel',
+    'deleteBackdrop', 'deleteSheet', 'deleteContext', 'deleteDesc', 'deleteOccurrence', 'deleteOccurrenceSub',
+    'deleteSeries', 'deleteSeriesSub', 'deleteMeta', 'deleteClose', 'deleteCancel',
     'settingsBackdrop', 'settings', 'settingsClose', 'setTitle', 'setWeekStart', 'setDdayLabel', 'setDdayDate',
     'setHideDone', 'colorLegend', 'setSyncDot', 'setSyncTitle', 'setSyncDesc', 'syncAccount', 'syncEmail', 'signOutBtn',
     'resetSample', 'clearAll',
@@ -1605,7 +1608,7 @@
     }
 
     /* 시트 */
-    [el.sheetBackdrop, el.moveBackdrop, el.settingsBackdrop].forEach(blockBackdropScroll);
+    [el.sheetBackdrop, el.moveBackdrop, el.deleteBackdrop, el.settingsBackdrop].forEach(blockBackdropScroll);
     blockBackdropScroll(el.cropBackdrop);
     bindTap(el.sheetClose, () => closeSheet());
     // 열리자마자 같은 탭의 click 이 배경에 닿아 시트가 바로 닫히지 않게 잠깐 무시합니다.
@@ -1670,15 +1673,30 @@
     bindTap(el.moveException, () => applyMovePrompt('exception'));
     bindTap(el.moveSeries, () => applyMovePrompt('series'));
 
+    /* 루틴 삭제 질문 */
+    bindTap(el.deleteClose, closeDeletePrompt);
+    bindTap(el.deleteCancel, closeDeletePrompt);
+    on(el.deleteBackdrop, 'click', () => {
+      if (Date.now() - lastModalOpenedAt < 400) return;
+      closeDeletePrompt();
+    });
+    bindTap(el.deleteOccurrence, () => applyDeletePrompt('occurrence'));
+    bindTap(el.deleteSeries, () => applyDeletePrompt('series'));
+
     bindTap(el.sheetDelete, () => {
       if (!view.sheetId) return;
       const id = view.sheetId;
       const t = S.findTask(id);
-      const wasRoutine = !!(t && t.routine);
+      if (!t) return;
+      // 루틴은 이 날 회차만 지울지, 루틴 전체를 지울지 먼저 묻습니다.
+      if (t.routine) {
+        openDeletePrompt(id, view.sheetOcc || t.date);
+        return;
+      }
       const removed = S.deleteTask(id);
       closeSheet(true);
       if (removed) {
-        toast(wasRoutine ? '루틴을 삭제했어요' : '삭제했어요', '취소', () => { S.restoreTask(removed); });
+        toast('삭제했어요', '취소', () => { S.restoreTask(removed); });
       }
     });
 
@@ -1730,6 +1748,7 @@
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       if (view.cropOpen) { closeCrop(); return; }
+      if (view.deletePrompt) { closeDeletePrompt(); return; }
       if (view.movePrompt) { closeMovePrompt(); return; }
       if (view.sheetId) { closeSheet(); return; }
       if (view.settingsOpen) { closeSettings(); return; }
@@ -1858,6 +1877,51 @@
       '취소',
       function () { S.undoRoutineMove(p.id, result); }
     );
+  }
+
+  /* ═══════════════ 루틴 삭제 질문 (이 날만 / 전체 루틴) ═══════════════ */
+
+  function openDeletePrompt(id, occIso) {
+    const t = S.findTask(id);
+    if (!t || !t.routine) return;
+    const occ = U.isISO(occIso) ? occIso : t.date;
+    view.deletePrompt = { id: id, occIso: occ };
+    // 키보드가 올라온 채로 질문이 뜨지 않게 먼저 접습니다.
+    const active = document.activeElement;
+    if (active && active !== document.body && typeof active.blur === 'function') active.blur();
+    el.deleteContext.textContent = formatDate(occ) + ' · ' + whoRoutineLabel(t) + ' · ' + routineText(t);
+    el.deleteDesc.textContent = '이 날 회차만 지울지, 루틴 자체를 지울지 골라주세요';
+    el.deleteOccurrenceSub.textContent = '이 날 회차만 빼고 ' + routineText(t) + ' 루틴은 그대로 둬요';
+    el.deleteSeriesSub.textContent = routineText(t) + ' 루틴을 모두 지워요';
+    showModal(el.deleteSheet, el.deleteBackdrop);
+  }
+
+  function closeDeletePrompt() {
+    view.deletePrompt = null;
+    hideModal(el.deleteSheet, el.deleteBackdrop);
+  }
+
+  function applyDeletePrompt(mode) {
+    const p = view.deletePrompt;
+    if (!p) return;
+    view.deletePrompt = null;
+    hideModal(el.deleteSheet, el.deleteBackdrop);
+    if (view.sheetId === p.id) closeSheet(true);
+
+    if (mode === 'occurrence') {
+      const result = S.deleteRoutineOccurrence(p.id, p.occIso);
+      if (result) {
+        toast(dateShort(p.occIso) + ' 회차만 삭제했어요', '취소', function () {
+          S.undoRoutineOccurrenceDelete(p.id, result);
+        });
+      }
+      return;
+    }
+
+    const removed = S.deleteTask(p.id);
+    if (removed) {
+      toast('루틴을 삭제했어요', '취소', function () { S.restoreTask(removed); });
+    }
   }
 
   function armButton(btn, armedText) {

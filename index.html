@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="14" />
+<meta name="app-build" content="15" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=14" />
+<link rel="stylesheet" href="css/styles.css?v=15" />
 </head>
 <body>
 <div id="app">
@@ -144,15 +144,17 @@
       <textarea class="field-input memo-input" id="sheetMemo" rows="3" placeholder="필요하면 적어둬요"></textarea>
     </div>
 
-    <div class="field field-col" id="sheetMoveField">
+    <div class="field field-row field-move" id="sheetMoveField">
       <span class="field-label">옮기기</span>
-      <div class="quick-moves" id="quickMoves">
-        <label class="quick-btn date-btn">
-          <span>날짜</span>
-          <input id="quickDate" type="date" aria-label="날짜로 옮기기" />
-        </label>
+      <div class="move-inline">
+        <div class="quick-moves" id="quickMoves">
+          <label class="quick-btn date-btn">
+            <span>날짜</span>
+            <input id="quickDate" type="date" aria-label="날짜로 옮기기" />
+          </label>
+        </div>
+        <p class="quick-hint" id="quickHint"></p>
       </div>
-      <p class="quick-hint" id="quickHint"></p>
     </div>
   </div>
 
@@ -189,6 +191,33 @@
   <div class="sheet-foot">
     <span class="sheet-meta" id="moveMeta">루틴은 그대로 두고 이 날만 옮겨요</span>
     <button class="ghost-btn" id="moveCancel" type="button">취소</button>
+  </div>
+</section>
+
+<!-- 루틴 삭제 선택 -->
+<div class="backdrop" id="deleteBackdrop" hidden></div>
+<section class="sheet sheet-move" id="deleteSheet" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" hidden>
+  <div class="sheet-top">
+    <h2 class="sheet-title-static" id="deleteTitle">루틴을 어떻게 삭제할까요?</h2>
+    <button class="icon-btn sheet-close" id="deleteClose" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="sheet-body">
+    <p class="move-context" id="deleteContext">12월 1일 (화) · 병천 루틴 · 매주 화요일</p>
+    <p class="move-desc" id="deleteDesc">이 날 회차만 지울지, 루틴 자체를 지울지 골라주세요</p>
+    <div class="move-options">
+      <button class="move-opt" id="deleteOccurrence" type="button">
+        <span class="move-opt-title">이 날만 삭제</span>
+        <span class="move-opt-sub" id="deleteOccurrenceSub"></span>
+      </button>
+      <button class="move-opt move-opt-danger" id="deleteSeries" type="button">
+        <span class="move-opt-title">전체 루틴 삭제</span>
+        <span class="move-opt-sub" id="deleteSeriesSub"></span>
+      </button>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <span class="sheet-meta" id="deleteMeta">지운 뒤에도 실행 취소로 되돌릴 수 있어요</span>
+    <button class="ghost-btn" id="deleteCancel" type="button">취소</button>
   </div>
 </section>
 
@@ -328,8 +357,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=14"></script>
-<script src="js/store.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="firebase-config.js?v=15"></script>
+<script src="js/store.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

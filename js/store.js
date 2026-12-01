@@ -954,6 +954,33 @@
     });
   }
 
+  /**
+   * 루틴 회차 하루만 삭제합니다.
+   * 그 날짜를 excludedDates 에 넣어 회차만 사라지고, 매주/매달 루틴은 그대로 남습니다.
+   * 반환값은 실행취소(undoRoutineOccurrenceDelete)에 쓰는 정보입니다.
+   */
+  function deleteRoutineOccurrence(id, iso) {
+    const t = findTask(id);
+    if (!t || !t.routine || !isISO(iso)) return null;
+    const prev = {
+      excludedDates: (t.excludedDates || []).slice(),
+      completedDates: (t.completedDates || []).slice(),
+    };
+    t.excludedDates = Array.from(new Set((t.excludedDates || []).concat([iso]))).sort();
+    t.completedDates = (t.completedDates || []).filter(d => d !== iso);
+    t.updatedAt = new Date().toISOString();
+    touch();
+    return { id: id, iso: iso, prev: prev };
+  }
+
+  function undoRoutineOccurrenceDelete(id, result) {
+    if (!result) return null;
+    return updateTask(id, {
+      excludedDates: result.prev.excludedDates,
+      completedDates: result.prev.completedDates,
+    });
+  }
+
   function updateSettings(patch) {
     const next = Object.assign({}, patch || {});
     delete next.dday;
@@ -1038,6 +1065,8 @@
     moveTask: moveTask,
     moveRoutineOccurrence: moveRoutineOccurrence,
     undoRoutineMove: undoRoutineMove,
+    deleteRoutineOccurrence: deleteRoutineOccurrence,
+    undoRoutineOccurrenceDelete: undoRoutineOccurrenceDelete,
     updateSettings: updateSettings,
     photoFor: photoFor,
     photosInMonth: photosInMonth,
