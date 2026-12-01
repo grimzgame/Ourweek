@@ -33,7 +33,7 @@
   };
 
   const el = {};
-  const BUILD = '19';
+  const BUILD = '20';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -165,6 +165,106 @@
     return t.routine ? who + ' 루틴' : who;
   }
 
+  /* ═══════════════ 안드로이드 홈 화면 위젯 데이터 ═══════════════
+   * 안드로이드 앱(WebView 껍데기)이 window.OurweekBridge 를 넣어 줄 때만 동작합니다.
+   * 이번 달 앞뒤 달의 일정·공휴일·디데이를 가벼운 JSON 으로 넘기면 위젯이 홈 화면에 그립니다.
+   * 일반 웹 브라우저에서는 이 함수가 아무 것도 하지 않으므로 화면·동작에 영향이 없습니다. */
+
+  const WIDGET_SYNC_DELAY = 600;   // render() 가 연달아 불릴 때 마지막 한 번만 넘깁니다
+  let widgetTimer = 0;
+  let widgetLastJson = '';
+
+  function widgetBridge() {
+    const b = window.OurweekBridge;
+    return b && typeof b.syncWidgetData === 'function' ? b : null;
+  }
+
+  /** 위젯에 넣을 일정 한 줄 — 키를 짧게 써서 JSON 을 가볍게 유지합니다 */
+  function widgetEntry(t, iso) {
+    const title = String((t && t.title) || '').trim();
+    if (!title) return null;
+    return {
+      t: title.slice(0, 40),
+      w: t.who === 'kevin' || t.who === 'heechan' ? t.who : 'both',
+      u: String(t.time || ''),
+      d: S.isDoneOn(t, iso) ? 1 : 0,
+      v: t.virtual ? 1 : 0
+    };
+  }
+
+  function widgetDday(data) {
+    const dday = (data.settings && data.settings.dday) || {};
+    if (!dday.date || !U.isISO(dday.date)) return '';
+    const diff = U.diffDays(U.todayISO(), dday.date);
+    const value = diff === 0 ? 'D-DAY' : (diff > 0 ? 'D-' + diff : 'D+' + Math.abs(diff));
+    return '💛 ' + value;
+  }
+
+  /** 지난달 1일이 있는 주부터 다음달 마지막 주까지 — 날짜별 일정·공휴일·디데이 */
+  function buildWidgetData() {
+    const data = S.get();
+    if (!data) return null;
+    const today = U.todayISO();
+    const ws = data.settings.weekStart === 'sun' ? 'sun' : 'mon';
+    const thisMonth = U.startOfMonth(today);
+    const months = [
+      U.addMonthsISO(thisMonth, -1),
+      thisMonth,
+      U.addMonthsISO(thisMonth, 1)
+    ];
+    const gridStart = U.startOfWeek(months[0], ws);
+    const gridEnd = U.addDaysISO(U.startOfWeek(U.addMonthsISO(months[2], 1), ws), -1);
+
+    const days = {};
+    const holidays = {};
+    let iso = gridStart;
+    for (let guard = 0; guard < 100 && iso <= gridEnd; guard++) {
+      const list = withAnniversaries(iso).map(t => widgetEntry(t, iso)).filter(Boolean);
+      if (list.length) days[iso] = list;
+      const holiday = S.holidayFor(iso);
+      if (holiday) holidays[iso] = String(holiday).slice(0, 24);
+      iso = U.addDaysISO(iso, 1);
+    }
+
+    return {
+      v: 1,
+      build: BUILD,
+      today: today,
+      weekStart: ws,
+      dday: widgetDday(data),
+      months: months.map(m => m.slice(0, 7)),
+      days: days,
+      holidays: holidays
+    };
+  }
+
+  function syncWidget(force) {
+    const bridge = widgetBridge();
+    if (!bridge) return;
+    let json = '';
+    try {
+      const payload = buildWidgetData();
+      if (!payload) return;
+      json = JSON.stringify(payload);
+    } catch (err) {
+      console.warn('[planner] 위젯 데이터를 만들지 못했어요', err);
+      return;
+    }
+    if (!force && json === widgetLastJson) return;   // 바뀐 게 없으면 다시 넘기지 않습니다
+    widgetLastJson = json;
+    try {
+      bridge.syncWidgetData(json);
+    } catch (err) {
+      console.warn('[planner] 위젯에 일정을 넘기지 못했어요', err);
+    }
+  }
+
+  function scheduleWidgetSync(delay) {
+    if (!widgetBridge()) return;
+    clearTimeout(widgetTimer);
+    widgetTimer = setTimeout(() => syncWidget(false), delay == null ? WIDGET_SYNC_DELAY : delay);
+  }
+
   /* ═══════════════ DOM 캐시 ═══════════════ */
 
   const IDS = [
@@ -235,6 +335,7 @@
     renderDayPanelArea(data);
     renderGate();
     if (view.sheetId) updateSheetMeta();
+    scheduleWidgetSync();   // 안드로이드 앱에서만: 홈 화면 위젯에 지금 화면의 일정을 넘깁니다
   }
 
   function renderHeader(data) {
@@ -2409,7 +2510,14 @@
       openJump: openJump,
       jumpToMonth: jumpToMonth,
       openViewer: openViewer,
+      buildWidgetData: buildWidgetData,
+      syncWidget: function () { return syncWidget(true); },
     };
+
+    // 앱으로 돌아올 때(자정을 넘겼을 수 있음) 위젯을 한 번 더 맞춥니다.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') scheduleWidgetSync(300);
+    });
   }
 
   function registerServiceWorker() {

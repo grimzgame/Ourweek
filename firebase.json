@@ -8,6 +8,10 @@
       "**/node_modules/**",
       "README.md",
       "firestore.rules",
+      "tests/**",
+      "screenshots/**",
+      "android/**",
+      ".github/**",
       "firebase-config.sample.js"
     ],
     "headers": [
