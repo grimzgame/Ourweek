@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="10" />
+<meta name="app-build" content="11" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=10" />
+<link rel="stylesheet" href="css/styles.css?v=11" />
 </head>
 <body>
 <div id="app">
@@ -29,11 +29,17 @@
     </div>
 
     <div class="tb-center">
-      <button class="nav-btn" id="prevWeek" type="button" aria-label="이전">‹</button>
-      <button class="month-label" id="monthLabel" type="button" title="이번 주/이번 달로">2026년 12월</button>
-      <button class="nav-btn" id="nextWeek" type="button" aria-label="다음">›</button>
-      <span class="tb-sep" aria-hidden="true"></span>
-      <button class="today-btn" id="todayBtn" type="button">오늘</button>
+      <div class="tb-nav-wrap">
+        <div class="tb-nav-group">
+          <button class="nav-btn" id="prevWeek" type="button" aria-label="이전">‹</button>
+          <button class="month-label" id="monthLabel" type="button" title="이번 주/이번 달로">2026년 12월</button>
+          <button class="nav-btn" id="nextWeek" type="button" aria-label="다음">›</button>
+        </div>
+        <div class="tb-today">
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button class="today-btn" id="todayBtn" type="button">오늘</button>
+        </div>
+      </div>
     </div>
 
     <div class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 방식">
@@ -105,38 +111,37 @@
   </div>
 
   <div class="sheet-body">
-    <div class="field">
+    <div class="field field-row field-time">
       <span class="field-label">시간</span>
       <input class="field-input time-input" id="sheetTime" type="text" inputmode="numeric" placeholder="예: 19:00" maxlength="16" />
+      <label class="routine-check" for="sheetRoutine">
+        <input type="checkbox" id="sheetRoutine" />
+        <span class="routine-check-box" aria-hidden="true"></span>
+        <span class="routine-check-text">루틴</span>
+      </label>
     </div>
 
-    <div class="field field-row">
-      <span class="field-label">누구</span>
-      <div class="seg seg-who" id="sheetWho" role="group" aria-label="담당">
-        <button type="button" data-who="kevin">병천</button>
-        <button type="button" data-who="heechan">희찬</button>
-        <button type="button" data-who="both">같이</button>
+    <div class="field field-col routine-box" id="routineBox" hidden>
+      <p class="routine-ask">얼마마다 반복할까요?</p>
+      <div class="seg seg-routine" id="routineFreq" role="group" aria-label="반복 주기">
+        <button type="button" data-freq="weekly">매주</button>
+        <button type="button" data-freq="monthly">매달</button>
       </div>
+      <p class="routine-hint" id="routineHint"></p>
     </div>
 
-    <div class="field field-col">
-      <div class="field-label-row">
-        <span class="field-label">루틴</span>
-        <label class="switch switch-routine">
-          <input type="checkbox" id="sheetRoutine" />
-          <span class="switch-track"><span class="switch-knob"></span></span>
-          <span class="switch-text">루틴으로 반복</span>
-        </label>
-      </div>
-      <div class="routine-box" id="routineBox" hidden>
-        <p class="routine-ask">얼마마다 반복할까요?</p>
-        <div class="seg seg-routine" id="routineFreq" role="group" aria-label="반복 주기">
-          <button type="button" data-freq="weekly">매주</button>
-          <button type="button" data-freq="monthly">매달</button>
+    <div class="field field-col field-who">
+      <div class="field-label-row field-who-row">
+        <span class="field-label">누구</span>
+        <div class="who-stack">
+          <div class="seg seg-who" id="sheetWho" role="group" aria-label="담당">
+            <button type="button" data-who="kevin">병천</button>
+            <button type="button" data-who="heechan">희찬</button>
+            <button type="button" data-who="both">같이</button>
+          </div>
+          <p class="color-hint" id="colorHint"></p>
         </div>
-        <p class="routine-hint" id="routineHint"></p>
       </div>
-      <p class="color-hint" id="colorHint"></p>
     </div>
 
     <div class="field field-col">
@@ -331,8 +336,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=10"></script>
-<script src="js/store.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="firebase-config.js?v=11"></script>
+<script src="js/store.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>

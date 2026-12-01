@@ -76,18 +76,42 @@ input, textarea { font-family: inherit; color: inherit; }
 /* ───────── 상단 바 ───────── */
 
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas:
+    "left mid right"
+    "nav nav nav"
+    "tabs tabs tabs";
   align-items: center;
-  gap: 10px 16px;
-  flex-wrap: wrap;
-  padding: 2px 0 14px;
+  column-gap: 16px;
+  row-gap: 6px;
+  padding: 2px 0 12px;
   border-bottom: 1.5px solid var(--ink);
   margin-bottom: 18px;
 }
 
-.tb-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.tb-center { display: flex; align-items: center; gap: 1px; }
-.tb-right { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.tb-left { grid-area: left; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tb-right { grid-area: right; display: flex; align-items: center; gap: 6px; justify-self: end; }
+
+/* 날짜 줄: ‹ 2026년 12월 › 만 정가운데, 오늘은 그 오른쪽에 (중심에 영향 없음) */
+.tb-center {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.tb-nav-wrap { position: relative; display: flex; align-items: center; }
+.tb-nav-group { display: flex; align-items: center; gap: 1px; }
+.tb-today {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
 
 .app-title {
   margin: 0;
@@ -188,6 +212,8 @@ input, textarea { font-family: inherit; color: inherit; }
 
 /* 주간 / 월간 탭 */
 .viewtabs {
+  grid-area: tabs;
+  justify-self: center;
   display: inline-flex;
   gap: 16px;
   padding: 0;
@@ -1001,20 +1027,50 @@ html.modal-open body {
 
 .seg-routine button.is-active { background: var(--ink); color: #fff; box-shadow: none; }
 
-/* 루틴 박스 */
-.routine-box {
-  background: var(--surface);
-  border: 1.5px solid var(--line-mid);
-  border-radius: 0;
-  padding: 10px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
+/* 시간 옆 루틴 체크 */
+.field-time { gap: 10px; }
+.routine-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  cursor: pointer;
+  padding: 2px 0;
 }
+.routine-check input {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.routine-check-box {
+  width: 16px; height: 16px;
+  flex: none;
+  border: 1.5px solid var(--line-bold);
+  background: #fff;
+  position: relative;
+  transition: background .14s ease, border-color .14s ease;
+}
+.routine-check-box::after {
+  content: '';
+  position: absolute;
+  left: 4.5px; top: 1.5px;
+  width: 4px; height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform .12s ease;
+}
+.routine-check input:checked + .routine-check-box { background: var(--ink); border-color: var(--ink); }
+.routine-check input:checked + .routine-check-box::after { transform: rotate(45deg) scale(1); }
+.routine-check input:focus-visible + .routine-check-box { box-shadow: 0 0 0 3px rgba(17,24,39,.12); }
+.routine-check-text { font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.routine-check input:checked ~ .routine-check-text { color: var(--ink); }
+
+/* 루틴 옵션 (체크했을 때만) */
+.routine-box { padding: 9px 0 12px; gap: 8px; align-items: flex-start; }
 .routine-ask { margin: 0; font-size: 11.5px; font-weight: 650; color: var(--ink-2); }
-.routine-box .seg { width: 100%; }
-.routine-box .seg button { flex: 1; }
+.routine-box .seg button { padding: 5px 16px; }
 .routine-hint { margin: 0; font-size: 11px; color: var(--ink-3); }
 
 .color-hint {
@@ -1025,6 +1081,8 @@ html.modal-open body {
   font-size: 11px;
   color: var(--ink-3);
 }
+.field-who-row { align-items: flex-start; }
+.who-stack { display: flex; flex-direction: column; gap: 7px; }
 .swatch {
   width: 12px; height: 12px;
   border-radius: 0;
@@ -1307,7 +1365,6 @@ html.modal-open body {
 .switch input:checked + .switch-track .switch-knob { transform: translateX(17px); }
 .switch input:focus-visible + .switch-track { box-shadow: 0 0 0 3px rgba(17,24,39,.12); }
 .switch-text { font-size: 11.5px; color: var(--ink-2); }
-.switch-routine .switch-text { font-weight: 550; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; }
 .legend-item { display: inline-flex; align-items: center; gap: 5px; }
@@ -1429,11 +1486,9 @@ html.modal-open body {
 @media (max-width: 1180px) {
   #app { padding: 12px 14px 60px; max-width: 820px; }
 
-  .topbar { gap: 8px; padding: 2px 0 10px; row-gap: 8px; margin-bottom: 10px; }
-  .tb-left { order: 1; flex: 1 1 auto; min-width: 0; }
-  .tb-right { order: 2; gap: 4px; margin-left: 0; }
-  .tb-center { order: 3; width: 100%; justify-content: center; padding-top: 0; }
-  .viewtabs { order: 4; flex: 0 0 auto; }
+  .topbar { column-gap: 10px; row-gap: 6px; padding: 2px 0 10px; margin-bottom: 10px; }
+  .tb-left { min-width: 0; }
+  .tb-right { gap: 4px; }
   .tb-sep { margin: 0 9px; }
   .app-title { font-size: 16.5px; max-width: 52vw; }
   .month-label { font-size: 13px; width: 172px; }
@@ -1573,6 +1628,8 @@ html.modal-open body {
   .sheet-title { font-size: 16px; }
   .field { padding: 10px 0; }
   .field-label { width: 46px; font-size: 10.5px; }
+  .field-time { gap: 8px; }
+  .time-input { max-width: 110px; }
   .seg button { padding: 6px 12px; font-size: 12.5px; }
   .quick-btn { padding: 7px 13px; font-size: 12px; }
   .memo-input, .field-input, .inline-input { font-size: 16px; } /* iOS 확대 방지 */
