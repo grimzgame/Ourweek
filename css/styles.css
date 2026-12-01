@@ -788,7 +788,7 @@ input, textarea { font-family: inherit; color: inherit; }
   letter-spacing: -.01em;
   overflow: hidden;
 }
-.chip-text { overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0; }
+.chip-text { overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0; padding-right: .5px; }
 .chip[data-done="true"] { opacity: .55; }
 .chip[data-done="true"] .chip-text { text-decoration: line-through; }
 .chip-more { font-size: 9.5px; color: var(--ink-4); padding-left: 3px; font-variant-numeric: tabular-nums; }
@@ -1530,7 +1530,7 @@ html.modal-open body {
   .mcell-num { font-size: 11.5px; }
   .mcell.is-today .mcell-num { min-width: 18px; height: 18px; font-size: 11.5px; }
   .mcell-chips { display: flex; flex-direction: column; gap: 1.5px; align-items: flex-start; }
-  .chip { font-size: 8.5px; padding: 1px 3px; gap: 1px; line-height: 1.28; }
+  .chip { font-size: 8.5px; padding: 1px 5px; gap: 1px; line-height: 1.28; }
   .chip-more { font-size: 8px; padding-left: 0; text-align: right; }
   .mcell-dots { display: none; }
   .mcell.has-photo::after { background: linear-gradient(180deg, rgba(255,255,255,.8) 0%, rgba(255,255,255,.4) 100%); }

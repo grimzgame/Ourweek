@@ -387,7 +387,8 @@
   function fitChipTexts(root) {
     if (!root) return;
     root.querySelectorAll('.chip-text').forEach(node => {
-      const full = node.textContent;
+      const full = node.dataset.full || node.textContent;
+      node.dataset.full = full;
       if (!full) return;
       // 숨겨진 화면(주간 보기)에서는 폭을 잴 수 없으니 건너뜁니다.
       if (!node.clientWidth) return;
@@ -450,7 +451,9 @@
         '<span class="mcell-chips">' + chips + more + '</span>' +
         '</button>';
     }).join('');
+    // 바로 잰 값이 아직 레이아웃 전일 수 있어 한 프레임 뒤 한 번 더 맞춥니다.
     fitChipTexts(el.monthGrid);
+    requestAnimationFrame(() => fitChipTexts(el.monthGrid));
   }
 
   function renderGate() {
@@ -1827,6 +1830,14 @@
       reloading = true;
       location.reload();
     });
+    // 월간 칸 폭이 정해지는 순간(탭 전환·회전·폭 변경)마다 글자 수를 다시 맞춥니다.
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => {
+        if (view.mode === 'month') fitChipTexts(el.monthGrid);
+      });
+      ro.observe(el.monthGrid);
+    }
+
     let fitTimer = 0;
     window.addEventListener('resize', () => {
       clearTimeout(fitTimer);
