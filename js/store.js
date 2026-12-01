@@ -11,6 +11,7 @@
   'use strict';
 
   const STORAGE_KEY = 'couple-planner.v1';
+  const PHOTOS_KEY = 'couple-planner.photos.v1';
   const BANNER_KEY = 'couple-planner.banner-dismissed';
   const CLIENT_ID = Math.random().toString(36).slice(2);
   const SOMEDAY_KEYS = ['memo'];
@@ -143,8 +144,26 @@
     return dayOfMonth(iso) === Math.min(anchorDay, daysInMonth(iso));
   }
 
+  /** '19:00' / '9:00' / '19:00~20:00' → 분 단위 숫자 (없으면 null) */
+  function timeMinutes(t) {
+    const m = String((t && t.time) || '').match(/(\d{1,2})\s*[:.．]\s*(\d{2})/);
+    if (!m) return null;
+    const h = Math.min(23, Number(m[1]));
+    const mi = Math.min(59, Number(m[2]));
+    return h * 60 + mi;
+  }
+
+  /* 정렬 규칙: 시간이 있는 일정은 빠른 시각 순으로 위에, 시간이 없는 일정은 뒤에.
+   * 같은 조건이면 손으로 정한 순서(order) → 만든 순서. */
   function sortTasks(list) {
-    return list.slice().sort((a, b) => (a.order - b.order) || String(a.createdAt).localeCompare(String(b.createdAt)));
+    return list.slice().sort((a, b) => {
+      const at = timeMinutes(a);
+      const bt = timeMinutes(b);
+      if (at != null && bt == null) return -1;
+      if (at == null && bt != null) return 1;
+      if (at != null && bt != null && at !== bt) return at - bt;
+      return (a.order - b.order) || String(a.createdAt).localeCompare(String(b.createdAt));
+    });
   }
 
   function isDoneOn(t, iso) {
@@ -152,6 +171,102 @@
     if (t.routine) return (t.completedDates || []).indexOf(iso) >= 0;
     return !!t.done;
   }
+
+  /* ── 대한민국 공휴일 (2025~2028) ──
+   * 음력 설날·추석·부처님오신날과 대체공휴일, 임시공휴일, 선거일까지 포함합니다.
+   * 2026년부터 노동절(5/1)과 제헌절(7/17)이 공휴일로 지정된 것도 반영했습니다.
+   * (공휴일에 관한 법률 · 관공서의 공휴일에 관한 규정 기준, 달력에 빨간 날로 표시) */
+  const HOLIDAYS = {
+    '2025-01-01': '신정',
+    '2025-01-27': '임시공휴일',
+    '2025-01-28': '설날 연휴',
+    '2025-01-29': '설날',
+    '2025-01-30': '설날 연휴',
+    '2025-03-01': '삼일절',
+    '2025-03-03': '삼일절 대체',
+    '2025-05-05': '부처님오신날·어린이날',
+    '2025-05-06': '부처님오신날 대체·어린이날 대체',
+    '2025-06-03': '대통령 선거일',
+    '2025-06-06': '현충일',
+    '2025-08-15': '광복절',
+    '2025-10-03': '개천절',
+    '2025-10-05': '추석 연휴',
+    '2025-10-06': '추석',
+    '2025-10-07': '추석 연휴',
+    '2025-10-08': '추석 대체',
+    '2025-10-09': '한글날',
+    '2025-12-25': '성탄절',
+    '2026-01-01': '신정',
+    '2026-02-16': '설날 연휴',
+    '2026-02-17': '설날',
+    '2026-02-18': '설날 연휴',
+    '2026-03-01': '삼일절',
+    '2026-03-02': '삼일절 대체',
+    '2026-05-01': '노동절',
+    '2026-05-05': '어린이날',
+    '2026-05-24': '부처님오신날',
+    '2026-05-25': '부처님오신날 대체',
+    '2026-06-03': '지방선거일',
+    '2026-06-06': '현충일',
+    '2026-07-17': '제헌절',
+    '2026-08-15': '광복절',
+    '2026-08-17': '광복절 대체',
+    '2026-09-24': '추석 연휴',
+    '2026-09-25': '추석',
+    '2026-09-26': '추석 연휴',
+    '2026-10-03': '개천절',
+    '2026-10-05': '개천절 대체',
+    '2026-10-09': '한글날',
+    '2026-12-25': '성탄절',
+    '2027-01-01': '신정',
+    '2027-02-06': '설날 연휴',
+    '2027-02-07': '설날',
+    '2027-02-08': '설날 연휴',
+    '2027-02-09': '설날 대체',
+    '2027-03-01': '삼일절',
+    '2027-05-01': '노동절',
+    '2027-05-03': '노동절 대체',
+    '2027-05-05': '어린이날',
+    '2027-05-13': '부처님오신날',
+    '2027-06-06': '현충일',
+    '2027-07-17': '제헌절',
+    '2027-07-19': '제헌절 대체',
+    '2027-08-15': '광복절',
+    '2027-08-16': '광복절 대체',
+    '2027-09-14': '추석 연휴',
+    '2027-09-15': '추석',
+    '2027-09-16': '추석 연휴',
+    '2027-10-03': '개천절',
+    '2027-10-04': '개천절 대체',
+    '2027-10-09': '한글날',
+    '2027-10-11': '한글날 대체',
+    '2027-12-25': '성탄절',
+    '2027-12-27': '성탄절 대체',
+    '2028-01-01': '신정',
+    '2028-01-26': '설날 연휴',
+    '2028-01-27': '설날',
+    '2028-01-28': '설날 연휴',
+    '2028-03-01': '삼일절',
+    '2028-04-12': '국회의원 선거일',
+    '2028-05-01': '노동절',
+    '2028-05-02': '부처님오신날',
+    '2028-05-05': '어린이날',
+    '2028-06-06': '현충일',
+    '2028-07-17': '제헌절',
+    '2028-08-15': '광복절',
+    '2028-10-02': '추석 연휴',
+    '2028-10-03': '개천절·추석',
+    '2028-10-04': '추석 연휴',
+    '2028-10-05': '추석 대체',
+    '2028-10-09': '한글날',
+    '2028-12-25': '성탄절',
+  };
+
+  function holidayFor(iso) {
+    return HOLIDAYS[String(iso || '')] || '';
+  }
+
+  function isHoliday(iso) { return !!holidayFor(iso); }
 
   /* ── 샘플 데이터 (이번 주 기준으로 생성) ── */
   function buildSample() {
@@ -211,6 +326,7 @@
   /* ── 상태 ── */
   const state = {
     data: null,
+    photos: {},           // 'YYYY-MM-DD' → { imageDataUrl, caption, updatedAt }
     mode: 'local',        // 'local' | 'firebase'
     status: 'local',      // 'local' | 'connecting' | 'live' | 'error'
     auth: { ready: true, user: null, allowed: null, error: null },
@@ -255,6 +371,150 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
       if (bc) bc.postMessage({ type: 'sync', from: CLIENT_ID, data: state.data });
     } catch (e) { console.warn('localStorage 쓰기 실패', e); }
+  }
+
+  /* ── 사진 (날짜당 한 장) ──
+   * Firestore: planners/{roomId}/photos/{YYYY-MM-DD}
+   *   메인 문서(planners/{roomId})에 사진을 몰아넣으면 1MB 제한에 걸리므로 날짜별로 나눕니다.
+   * 로컬 모드: couple-planner.photos.v1 (같은 모양의 객체)
+   */
+  function normalizePhoto(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const image = typeof raw.imageDataUrl === 'string' ? raw.imageDataUrl : '';
+    if (!image) return null;
+    return {
+      imageDataUrl: image,
+      caption: String(raw.caption == null ? '' : raw.caption).slice(0, 80),
+      updatedAt: raw.updatedAt || '',
+    };
+  }
+
+  function readPhotosLocal() {
+    try {
+      const raw = localStorage.getItem(PHOTOS_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      const out = {};
+      Object.keys(parsed || {}).forEach(k => {
+        if (!isISO(k)) return;
+        const p = normalizePhoto(parsed[k]);
+        if (p) out[k] = p;
+      });
+      return out;
+    } catch (e) {
+      console.warn('사진 읽기 실패', e);
+      return {};
+    }
+  }
+
+  function writePhotosLocal() {
+    try {
+      localStorage.setItem(PHOTOS_KEY, JSON.stringify(state.photos));
+      if (bc) bc.postMessage({ type: 'photos', from: CLIENT_ID, photos: state.photos });
+    } catch (e) {
+      console.warn('사진 저장 실패 (기기 저장 공간이 부족할 수 있어요)', e);
+      state.error = '사진을 이 기기에 저장하지 못했어요. 공간을 비운 뒤 다시 시도해 주세요.';
+      emit();
+    }
+  }
+
+  function photoFor(iso) {
+    if (!isISO(iso)) return null;
+    return state.photos[iso] || null;
+  }
+
+  /** 그 달(YYYY-MM)의 사진만 골라냅니다. */
+  function photosInMonth(monthIso) {
+    const prefix = String(monthIso || '').slice(0, 7);
+    const out = {};
+    Object.keys(state.photos).forEach(k => { if (k.slice(0, 7) === prefix) out[k] = state.photos[k]; });
+    return out;
+  }
+
+  function photoDocRef(iso) {
+    if (!fb || !fb.db || !fb.roomId) return null;
+    return fb.doc(fb.db, 'planners', fb.roomId, 'photos', iso);
+  }
+
+  /** 사진 한 장 저장(교체). patch: { imageDataUrl?, caption? } */
+  function setPhoto(iso, patch) {
+    if (!isISO(iso)) return null;
+    const prev = state.photos[iso] || null;
+    const image = patch && patch.imageDataUrl != null ? String(patch.imageDataUrl) : (prev ? prev.imageDataUrl : '');
+    if (!image) return deletePhoto(iso);
+    const caption = patch && patch.caption != null
+      ? String(patch.caption).slice(0, 80)
+      : (prev ? prev.caption : '');
+    const next = { imageDataUrl: image, caption: caption, updatedAt: new Date().toISOString() };
+    state.photos[iso] = next;
+
+    if (state.mode === 'firebase' && state.auth.allowed) {
+      const ref = photoDocRef(iso);
+      if (ref) {
+        fb.setDoc(ref, {
+          imageDataUrl: next.imageDataUrl,
+          caption: next.caption,
+          updatedAt: fb.serverTimestamp(),
+          updatedBy: (state.auth.user && state.auth.user.uid) || null,
+        }).catch(e => {
+          console.warn('사진 동기화 실패', e);
+          state.error = '사진을 서버에 저장하지 못했어요.';
+          emit();
+        });
+      }
+    } else {
+      writePhotosLocal();
+    }
+    emit();
+    return next;
+  }
+
+  function deletePhoto(iso) {
+    if (!isISO(iso)) return null;
+    const prev = state.photos[iso] || null;
+    delete state.photos[iso];
+    if (state.mode === 'firebase' && state.auth.allowed) {
+      const ref = photoDocRef(iso);
+      if (ref) {
+        fb.deleteDoc(ref).catch(e => console.warn('사진 삭제 실패', e));
+      }
+    } else {
+      writePhotosLocal();
+    }
+    emit();
+    return prev;
+  }
+
+  /** 월간 뷰가 보여줄 달의 사진을 불러옵니다 (Firebase 모드에서만 실제 동작). */
+  function loadPhotos(monthIso) {
+    if (!isISO(monthIso)) return;
+    if (state.mode !== 'firebase' || !fb || !fb.db || !state.auth.allowed) return;
+    const first = String(monthIso).slice(0, 7) + '-01';
+    const last = String(monthIso).slice(0, 7) + '-31';
+    if (fb.photoMonth === first) return;
+    if (fb.unsubPhotos) { try { fb.unsubPhotos(); } catch (e) {} fb.unsubPhotos = null; }
+    fb.photoMonth = first;
+    const prefix = first.slice(0, 7);
+    try {
+      const q = fb.query(
+        fb.collection(fb.db, 'planners', fb.roomId, 'photos'),
+        fb.where(fb.documentId(), '>=', first),
+        fb.where(fb.documentId(), '<=', last)
+      );
+      fb.unsubPhotos = fb.onSnapshot(q, snap => {
+        Object.keys(state.photos).forEach(k => { if (k.slice(0, 7) === prefix) delete state.photos[k]; });
+        snap.forEach(d => {
+          const v = d.data() || {};
+          const p = normalizePhoto(v);
+          if (p) state.photos[d.id] = p;
+        });
+        emit();
+      }, err => {
+        console.warn('사진 불러오기 실패', err);
+      });
+    } catch (e) {
+      console.warn('사진 구독 실패', e);
+    }
   }
 
   function persist() {
@@ -306,8 +566,15 @@
 
       fb = {
         app: app, auth: auth, db: db, provider: provider,
+        roomId: cfg.roomId || 'our-week',
         docRef: fsMod.doc(db, 'planners', cfg.roomId || 'our-week'),
         setDoc: fsMod.setDoc,
+        deleteDoc: fsMod.deleteDoc,
+        doc: fsMod.doc,
+        collection: fsMod.collection,
+        query: fsMod.query,
+        where: fsMod.where,
+        documentId: fsMod.documentId,
         onSnapshot: fsMod.onSnapshot,
         serverTimestamp: fsMod.serverTimestamp,
         onAuthStateChanged: authMod.onAuthStateChanged,
@@ -315,6 +582,8 @@
         signOut: authMod.signOut,
         allowedEmails: (cfg.allowedEmails || []).map(e => String(e).trim().toLowerCase()).filter(Boolean),
         unsubDoc: null,
+        unsubPhotos: null,
+        photoMonth: null,
       };
 
       fb.onAuthStateChanged(auth, user => {
@@ -322,6 +591,8 @@
           state.auth = { ready: true, user: null, allowed: null, error: null };
           state.status = 'connecting';
           if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
+          if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
+          fb.photoMonth = null;
           emit();
           return;
         }
@@ -336,6 +607,8 @@
         emit();
         if (!allowed) {
           if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
+          if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
+          fb.photoMonth = null;
           state.status = 'error';
           emit();
           return;
@@ -402,6 +675,8 @@
     if (!fb) return;
     try { await fb.signOut(fb.auth); } catch (e) { console.warn(e); }
     if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
+    if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
+    fb.photoMonth = null;
     state.auth = { ready: true, user: null, allowed: null, error: null };
     state.status = 'connecting';
     if (state.mode === 'local') { /* noop */ }
@@ -698,6 +973,7 @@
   function resetSample() { replaceAll(buildSample()); }
   function clearAll() {
     const s = state.data.settings;
+    Object.keys(state.photos).forEach(iso => deletePhoto(iso));
     replaceAll({ settings: s, tasks: [] });
   }
 
@@ -720,6 +996,10 @@
             state.data = normalize(msg.data);
             emit();
           }
+          if (msg.type === 'photos' && msg.from !== CLIENT_ID && msg.photos) {
+            state.photos = msg.photos;
+            emit();
+          }
         };
       }
     } catch (e) { /* 무시 */ }
@@ -729,6 +1009,7 @@
       state.data = buildSample();
       writeLocal();
     }
+    state.photos = readPhotosLocal();
 
     const cfg = window.PLANNER_FIREBASE_CONFIG || {};
     const configured = !!(cfg.apiKey && cfg.projectId && cfg.appId);
@@ -758,6 +1039,11 @@
     moveRoutineOccurrence: moveRoutineOccurrence,
     undoRoutineMove: undoRoutineMove,
     updateSettings: updateSettings,
+    photoFor: photoFor,
+    photosInMonth: photosInMonth,
+    setPhoto: setPhoto,
+    deletePhoto: deletePhoto,
+    loadPhotos: loadPhotos,
     replaceAll: replaceAll,
     resetSample: resetSample,
     clearAll: clearAll,
@@ -770,6 +1056,9 @@
     buildSample: buildSample,
     occursOn: occursOn,
     isDoneOn: isDoneOn,
+    holidayFor: holidayFor,
+    isHoliday: isHoliday,
+    HOLIDAYS: HOLIDAYS,
     tasksOn: tasksOn,
     memoList: memoList,
     util: {

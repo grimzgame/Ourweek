@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="6" />
+<meta name="app-build" content="7" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=6" />
+<link rel="stylesheet" href="css/styles.css?v=7" />
 </head>
 <body>
 <div id="app">
@@ -40,8 +40,6 @@
       <button type="button" role="tab" data-view="week" aria-selected="true">주간</button>
       <button type="button" role="tab" data-view="month" aria-selected="false">월간</button>
     </div>
-
-    <div class="filters" id="filters" role="group" aria-label="사람 필터"></div>
 
     <div class="tb-right">
       <button class="sync-btn" id="syncBtn" type="button" title="동기화 상태">
@@ -73,26 +71,26 @@
       <div class="month-weekdays" id="monthWeekdays"></div>
       <div class="month-grid" id="monthGrid"></div>
     </section>
-    <p class="month-hint" id="monthHint">날짜를 누르면 아래에 그날 일정이 펼쳐져요</p>
+    <p class="month-hint" id="monthHint">날짜를 누르면 그날 사진과 일정이 아래에 펼쳐져요</p>
 
-    <section class="day-inline" id="dayPanel" aria-label="선택한 날짜의 일정" hidden>
+    <section class="day-inline" id="dayPanel" aria-label="선택한 날짜의 사진과 일정" hidden>
       <div class="day-inline-head">
         <div class="day-inline-heading">
           <h2 class="day-inline-title" id="dayPanelTitle">12월 1일 (화)</h2>
           <span class="day-inline-sub" id="dayPanelSub"></span>
         </div>
-        <button class="day-add-btn" id="dayPanelAdd" type="button" data-add-panel aria-label="이 날 할 일 추가" title="할 일 추가">+</button>
       </div>
+      <div class="day-photo" id="dayPhoto"></div>
       <ul class="tasks day-inline-list" id="dayPanelList"></ul>
       <p class="day-add-hint" id="dayPanelHint"></p>
       <div class="day-inline-foot">
         <span class="sheet-meta" id="dayPanelMeta"></span>
-        <button class="ghost-btn" id="dayPanelGotoWeek" type="button">이 주 주간으로 보기</button>
+        <button class="ghost-btn" id="dayPanelGotoWeek" type="button">주간에서 보기</button>
       </div>
     </section>
 
     <p class="hint">
-      빈 줄을 눌러 바로 적고 <kbd>Enter</kbd> · 끌어서 옮기기 · 모바일은 길게 눌러 끌기
+      요일 옆 <kbd>＋</kbd> 로 일정 추가 · 끌어서 옮기기 · 모바일은 길게 눌러 끌기
     </p>
   </main>
 </div>
@@ -146,11 +144,9 @@
       <textarea class="field-input memo-input" id="sheetMemo" rows="3" placeholder="필요하면 적어둬요"></textarea>
     </div>
 
-    <div class="field field-col">
+    <div class="field field-col" id="sheetMoveField">
       <span class="field-label">옮기기</span>
       <div class="quick-moves" id="quickMoves">
-        <button class="quick-btn" data-move="tomorrow" type="button">내일로</button>
-        <button class="quick-btn" data-move="nextweek" type="button">다음 주</button>
         <label class="quick-btn date-btn">
           <span>날짜</span>
           <input id="quickDate" type="date" aria-label="날짜로 옮기기" />
@@ -162,7 +158,10 @@
 
   <div class="sheet-foot">
     <span class="sheet-meta" id="sheetMeta"></span>
-    <button class="danger-btn" id="sheetDelete" type="button">삭제</button>
+    <div class="sheet-foot-btns">
+      <button class="danger-btn" id="sheetDelete" type="button">삭제</button>
+      <button class="primary-btn sheet-save" id="sheetSave" type="button" hidden>추가</button>
+    </div>
   </div>
 </section>
 
@@ -193,6 +192,37 @@
     <button class="ghost-btn" id="moveCancel" type="button">취소</button>
   </div>
 </section>
+
+<!-- 사진 자르기 -->
+<div class="backdrop" id="cropBackdrop" hidden></div>
+<section class="sheet sheet-crop" id="cropSheet" role="dialog" aria-modal="true" aria-labelledby="cropTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-top">
+    <h2 class="sheet-title-static" id="cropTitle">사진 자르기</h2>
+    <button class="icon-btn sheet-close" id="cropClose" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="sheet-body crop-body">
+    <div class="crop-stage" id="cropStage">
+      <canvas id="cropCanvas" class="crop-canvas" width="320" height="320" aria-label="자를 사진"></canvas>
+      <span class="crop-corner crop-corner-tl" aria-hidden="true"></span>
+      <span class="crop-corner crop-corner-tr" aria-hidden="true"></span>
+      <span class="crop-corner crop-corner-bl" aria-hidden="true"></span>
+      <span class="crop-corner crop-corner-br" aria-hidden="true"></span>
+    </div>
+    <div class="crop-zoom-row">
+      <span class="crop-zoom-label">확대</span>
+      <input class="crop-zoom" id="cropZoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="사진 확대" />
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <span class="sheet-meta" id="cropMeta">끌어서 위치 · 슬라이더로 확대</span>
+    <div class="crop-foot-btns">
+      <button class="ghost-btn" id="cropCancel" type="button">취소</button>
+      <button class="primary-btn crop-apply" id="cropApply" type="button">이 부분으로</button>
+    </div>
+  </div>
+</section>
+<input type="file" id="photoInput" accept="image/*" hidden />
 
 <!-- 설정 시트 -->
 <div class="backdrop" id="settingsBackdrop" hidden></div>
@@ -301,8 +331,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>실행취소</button>
 </div>
 
-<script src="firebase-config.js?v=6"></script>
-<script src="js/store.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="firebase-config.js?v=7"></script>
+<script src="js/store.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
