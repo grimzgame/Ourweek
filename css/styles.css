@@ -536,15 +536,15 @@ input, textarea { font-family: inherit; color: inherit; }
   margin-top: .5px;
   margin: 0;
   padding: 0;
-  border: 1.5px solid var(--line-mid);
+  /* 체크는 담당 색과 무관하게 늘 검은 원 — 색은 제목 필(형광펜)에만 */
+  border: 1.5px solid var(--ink, #111827);
   border-radius: 50%;
   background: var(--surface);
   cursor: pointer;
   position: relative;
   transition: background .14s ease, border-color .14s ease;
 }
-.task[data-who] .task-check { border-color: var(--edge); }
-.task-check:hover { border-color: var(--ink); }
+.task-check:hover { border-color: var(--ink, #111827); }
 /* 체크 표시는 가볍고 단정한 선 (stroke-width 2.05) */
 .task-check::after {
   content: "";
@@ -555,7 +555,7 @@ input, textarea { font-family: inherit; color: inherit; }
   transform: scale(.55);
   transition: opacity .14s ease, transform .16s ease;
 }
-.task.is-done .task-check { background: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); }
+.task.is-done .task-check { background: var(--ink, #111827); border-color: var(--ink, #111827); }
 .task.is-done .task-check::after { opacity: 1; transform: scale(1); }
 .task.is-done .task-title {
   /* 완료해도 담당 색은 그대로 — 살짝만 흐리게 + 취소선 */
