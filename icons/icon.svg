@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="우리의 주간">
+  <rect width="512" height="512" rx="112" fill="#FAF9F6"/>
+  <rect x="88" y="112" width="336" height="316" rx="44" fill="#FFFFFF" stroke="#E2DBCB" stroke-width="6"/>
+  <path d="M88 208h336" stroke="#E2DBCB" stroke-width="6"/>
+  <rect x="166" y="84" width="16" height="62" rx="8" fill="#26241F"/>
+  <rect x="330" y="84" width="16" height="62" rx="8" fill="#26241F"/>
+  <path d="M150 268h84M150 322h132M150 376h108" stroke="#DAD3C2" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="352" cy="330" r="46" fill="#FBF6EA" stroke="#DCC79A" stroke-width="4"/>
+  <path d="M332 331l13 14 27-31" fill="none" stroke="#A17C32" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
