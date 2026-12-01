@@ -28,10 +28,11 @@
     deletePrompt: null, // 루틴 삭제 질문 { id, occIso }
     photoIso: null,    // 사진을 넣으려는 날짜
     cropOpen: false,
+    memoOpen: null,      // 월간 아래 패널에서 펼쳐 둔 메모(일정 id)
   };
 
   const el = {};
-  const BUILD = '17';
+  const BUILD = '18';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -72,7 +73,6 @@
     });
   }
   let sheetSaveTimer = null;
-  let titleTimer = null;
   let toastTimer = null;
 
   /* ═══════════════ 유틸 ═══════════════ */
@@ -167,7 +167,7 @@
   /* ═══════════════ DOM 캐시 ═══════════════ */
 
   const IDS = [
-    'appTitle', 'ddayBadge', 'ddayLabel', 'ddayValue', 'prevWeek', 'nextWeek', 'monthLabel', 'todayBtn',
+    'appTitle', 'ddayBadge', 'ddayLabel', 'ddayValue', 'prevWeek', 'nextWeek', 'monthLabel',
     'viewTabs', 'syncBtn', 'syncDot', 'syncText', 'settingsBtn', 'demoBanner', 'bannerSetup', 'bannerClose',
     'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint',
     'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo',
@@ -184,7 +184,7 @@
     'deleteSeries', 'deleteSeriesSub', 'deleteMeta', 'deleteClose', 'deleteCancel',
     'settingsBackdrop', 'settings', 'settingsClose', 'setTitle', 'setWeekStart', 'setDdayLabel', 'setDdayDate',
     'setHideDone', 'colorLegend', 'setSyncDot', 'setSyncTitle', 'setSyncDesc', 'syncAccount', 'syncEmail', 'signOutBtn',
-    'resetSample', 'clearAll',
+    'clearAll',
     'authGate', 'gateTitle', 'gateDesc', 'googleSignIn', 'gateNote',
     'toast', 'toastText', 'toastAction',
   ];
@@ -230,7 +230,7 @@
   }
 
   function renderHeader(data) {
-    if (document.activeElement !== el.appTitle) el.appTitle.textContent = data.settings.title || '우리의 주간';
+    el.appTitle.textContent = data.settings.title || '우리의 주간';
     document.title = (data.settings.title || '우리의 주간');
     renderDday(data);
     renderMonthLabel();
@@ -898,6 +898,7 @@
   function selectDay(iso) {
     if (!U.isISO(iso)) return;
     view.dayIso = iso;
+    view.memoOpen = null;
     render();
     if (!el.dayPanel) return;
     requestAnimationFrame(() => {
@@ -942,15 +943,42 @@
         : '<span class="task-time is-empty" aria-hidden="true"></span>');
       if (t.routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
       bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
+      /* 주간에서 남긴 메모는 눌렀을 때만 그 줄 아래에 가볍게 펼칩니다. */
+      const memo = (t.memo || '').trim();
+      const memoOpen = !!memo && view.memoOpen === t.id;
       return '<li class="task task-wide' + (done ? ' is-done' : '') + (t.routine ? ' is-routine' : '') +
+        (memo ? ' has-memo' : '') + (memoOpen ? ' is-memo-open' : '') +
         '" role="note" data-task-id="' + t.id + '" data-occur="' + iso + '" data-who="' + t.who +
-        '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off">' +
-        bits.join('') + '</li>';
+        '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off"' +
+        (memo ? ' tabindex="0" aria-expanded="' + (memoOpen ? 'true' : 'false') + '"' : '') + '>' +
+        bits.join('') +
+        (memo ? '<div class="task-memo"' + (memoOpen ? '' : ' hidden') + '>' + esc(memo) + '</div>' : '') +
+        '</li>';
     }).join('');
     el.dayPanelList.innerHTML = rowsHtml || '<li class="day-empty">이 날은 아직 비어 있어요.</li>';
 
+    /* 메모는 그 줄 일정 필(.task-title)과 같은 세로 선에서 시작합니다.
+       (루틴 줄은 '매주' 배지만큼 필이 오른쪽에 있으니 줄마다 실제 위치를 재서 맞춥니다) */
+    alignDayMemos();
+
     el.dayPanelMeta.textContent = view.filter === 'all' ? '' : PERSON_LABEL[view.filter] + ' 필터';
     el.dayPanelHint.textContent = '일정은 주간에서 추가하고 고칠 수 있어요';
+  }
+
+  function alignDayMemos() {
+    if (!el.dayPanelList) return;
+    const rows = el.dayPanelList.querySelectorAll('.task.has-memo');
+    Array.prototype.forEach.call(rows, function (row) {
+      const pill = row.querySelector('.task-title');
+      const memo = row.querySelector('.task-memo');
+      if (!pill || !memo) return;
+      const rr = row.getBoundingClientRect();
+      const pr = pill.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const left = Math.max(0, Math.round((pr.left - rr.left - pad) * 10) / 10);
+      memo.style.marginLeft = left + 'px';
+      memo.style.flexBasis = 'calc(100% - ' + left + 'px)';
+    });
   }
 
   /* ── 하루 한 장 사진 ── */
@@ -973,9 +1001,9 @@
     }
     el.dayPhoto.innerHTML =
       '<figure class="photo-card">' +
-        '<button class="photo-frame" type="button" data-photo-replace="' + iso + '" title="사진 바꾸기">' +
+        '<div class="photo-frame">' +
           '<img class="photo-img" src="' + photo.imageDataUrl + '" alt="' + esc(dateLabel) + ' 사진" />' +
-        '</button>' +
+        '</div>' +
         '<figcaption class="photo-side">' +
           '<span class="photo-label">한 줄 기록</span>' +
           '<input class="photo-caption" id="dayPhotoCaption" type="text" maxlength="80" ' +
@@ -1445,7 +1473,6 @@
     /* 이전/다음 (주간·월간 공통) */
     on(el.prevWeek, 'click', () => stepBack(true));
     on(el.nextWeek, 'click', () => stepBack(false));
-    on(el.todayBtn, 'click', goToday);
     on(el.monthLabel, 'click', goToday);
 
     /* 보기 전환 */
@@ -1455,21 +1482,7 @@
       setMode(b.getAttribute('data-view'));
     });
 
-    /* 제목 편집 */
-    on(el.appTitle, 'input', () => {
-      clearTimeout(titleTimer);
-      const value = el.appTitle.textContent.trim().slice(0, 24);
-      titleTimer = setTimeout(() => { S.updateSettings({ title: value || '우리의 주간' }); }, 260);
-    });
-    on(el.appTitle, 'keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); el.appTitle.blur(); }
-      if (e.key === 'Escape') { el.appTitle.textContent = S.get().settings.title; el.appTitle.blur(); }
-    });
-    on(el.appTitle, 'blur', () => {
-      const value = el.appTitle.textContent.trim().slice(0, 24) || '우리의 주간';
-      if (value !== S.get().settings.title) S.updateSettings({ title: value });
-      el.appTitle.textContent = value;
-    });
+    /* 제목은 설정(⚙️) 안에서만 바꿉니다 — 상단 제목은 누르면 편집되지 않습니다 */
 
     /* 디데이 배지 → 설정 */
     on(el.ddayBadge, 'click', () => {
@@ -1557,6 +1570,28 @@
         if (prev) toast('사진 삭제!', '취소', function () { S.setPhoto(iso, prev); });
       }
     });
+    /* 월간 아래 패널: 메모가 있는 일정을 누르면 그 줄 아래에 메모를 펼치고, 다시 누르면 접습니다. */
+    function toggleDayMemo(row) {
+      const id = row.getAttribute('data-task-id');
+      const box = row.querySelector('.task-memo');
+      if (!id || !box) return;
+      const open = view.memoOpen !== id;
+      view.memoOpen = open ? id : null;
+      row.classList.toggle('is-memo-open', open);
+      row.setAttribute('aria-expanded', open ? 'true' : 'false');
+      box.hidden = !open;
+    }
+    on(el.dayPanelList, 'click', e => {
+      const row = e.target.closest ? e.target.closest('.task.has-memo') : null;
+      if (row) toggleDayMemo(row);
+    });
+    on(el.dayPanelList, 'keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!e.target.classList || !e.target.classList.contains('has-memo')) return;
+      e.preventDefault();
+      toggleDayMemo(e.target);
+    });
+
     on(el.dayPhoto, 'change', e => {
       if (!e.target.matches || !e.target.matches('#dayPhotoCaption')) return;
       const iso = view.dayIso;
@@ -1726,7 +1761,13 @@
       clearTimeout(settingTimer);
       settingTimer = setTimeout(() => S.updateSettings(patch()), 250);
     }
-    on(el.setTitle, 'input', () => saveSettingsSoon(() => ({ title: el.setTitle.value.trim() || '우리의 주간' })));
+    on(el.setTitle, 'input', () => {
+      const value = el.setTitle.value.trim().slice(0, 24) || '우리의 주간';
+      // 상단 제목·탭 제목에 바로 반영하고, 저장은 잠깐 모았다가 합니다.
+      el.appTitle.textContent = value;
+      document.title = value;
+      saveSettingsSoon(() => ({ title: value }));
+    });
     on(el.setDdayLabel, 'input', () => saveSettingsSoon(() => ({ dday: { label: el.setDdayLabel.value.trim() } })));
     on(el.setDdayDate, 'change', () => saveSettingsSoon(() => ({ dday: { date: el.setDdayDate.value } })));
     on(el.setWeekStart, 'click', e => {
@@ -1741,13 +1782,6 @@
     });
     on(el.setHideDone, 'change', () => S.updateSettings({ hideDone: el.setHideDone.checked }));
 
-    on(el.resetSample, 'click', () => {
-      // 실수로 눌러 DB 가 통째로 바뀌지 않도록 반드시 확인을 거칩니다.
-      if (!window.confirm('샘플 데이터로 되돌릴까요? 지금 적어 둔 일정은 모두 사라집니다.')) return;
-      S.resetSample();
-      closeSettings();
-      toast('샘플 복원!');
-    });
     on(el.clearAll, 'click', () => {
       if (!window.confirm('일정을 전부 지울까요? 둘의 플래너에서 모두 사라집니다.')) return;
       S.clearAll();
@@ -1857,8 +1891,14 @@
 
   function goToday() {
     const data = S.get();
-    if (view.mode === 'month') view.monthAnchor = U.startOfMonth(U.todayISO());
-    view.anchor = U.startOfWeek(U.todayISO(), data.settings.weekStart);
+    const iso = U.todayISO();
+    if (view.mode === 'month') {
+      view.monthAnchor = U.startOfMonth(iso);
+      /* 월간은 아래 사진·일정 패널까지 오늘로 맞춥니다 (날짜 글자를 누르면 오늘로) */
+      view.dayIso = iso;
+      view.memoOpen = null;
+    }
+    view.anchor = U.startOfWeek(iso, data.settings.weekStart);
     render();
   }
 
@@ -2125,7 +2165,7 @@
     window.addEventListener('resize', () => {
       clearTimeout(fitTimer);
       fitTimer = setTimeout(() => {
-        if (view.mode === 'month') fitChipTexts(el.monthGrid);
+        if (view.mode === 'month') { fitChipTexts(el.monthGrid); alignDayMemos(); }
       }, 120);
     });
 

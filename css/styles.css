@@ -111,7 +111,7 @@ input, textarea { font-family: inherit; color: inherit; }
 .tb-left { grid-area: left; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb-right { grid-area: right; display: flex; align-items: center; gap: 6px; justify-self: end; }
 
-/* 날짜 줄: ‹ 2026년 12월 › 만 정가운데, 오늘은 그 오른쪽에 (중심에 영향 없음) */
+/* 날짜 줄: ‹ 2026년 12월 › 만 정가운데 (날짜 글자를 누르면 이번 주/이번 달로) */
 .tb-center {
   grid-area: nav;
   display: flex;
@@ -121,15 +121,6 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .tb-nav-wrap { position: relative; display: flex; align-items: center; }
 .tb-nav-group { display: flex; align-items: center; gap: 1px; }
-.tb-today {
-  position: absolute;
-  left: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-}
 
 .app-title {
   margin: 0;
@@ -145,10 +136,7 @@ input, textarea { font-family: inherit; color: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 40vw;
-  transition: background .15s ease;
 }
-.app-title:hover { background: transparent; }
-.app-title:focus { background: transparent; box-shadow: inset 0 -2px 0 var(--ink); }
 
 .dday {
   display: inline-flex;
@@ -213,22 +201,6 @@ input, textarea { font-family: inherit; color: inherit; }
   text-overflow: ellipsis;
 }
 .month-label:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-
-.tb-sep { width: 1px; height: 14px; background: var(--line); margin: 0 7px; }
-
-.today-btn {
-  border: 0;
-  border-bottom: 1.5px solid transparent;
-  background: transparent;
-  border-radius: 0;
-  padding: 2px 2px 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition: color .15s ease, border-color .15s ease;
-}
-.today-btn:hover { border-bottom-color: var(--ink); color: var(--ink); }
 
 /* 주간 / 월간 탭 */
 .viewtabs {
@@ -528,7 +500,10 @@ input, textarea { font-family: inherit; color: inherit; }
 .task {
   display: flex;
   align-items: flex-start;
-  gap: 5px;
+  /* 시간 칸 폭 + 칸 사이 간격 — 메모 시작선을 일정 필과 맞출 때 함께 씁니다 */
+  --time-col: 34px;
+  --task-gap: 5px;
+  gap: var(--task-gap);
   min-height: 24px;
   padding: 3px 4px 3px 3px;
   border-radius: 0;
@@ -1133,7 +1108,8 @@ html.modal-open body {
 .routine-check-box {
   width: 15px; height: 15px;
   flex: none;
-  border: 1.5px solid var(--ink);
+  /* 체크 안 된 상태는 라벨(시간·누구·메모)과 같은 톤의 연한 회색 테두리 */
+  border: 1.25px solid #9CA3AF;
   border-radius: 50%;
   background: var(--surface);
   position: relative;
@@ -1154,7 +1130,7 @@ html.modal-open body {
 .routine-check input:checked + .routine-check-box { background: var(--check-bg); border-color: var(--check-line); }
 .routine-check input:checked + .routine-check-box::after { opacity: 1; transform: scale(1); }
 .routine-check input:focus-visible + .routine-check-box { box-shadow: 0 0 0 3px rgba(17,24,39,.12); }
-.routine-check-text { font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.routine-check-text { font-size: 11.5px; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
 .routine-check input:checked ~ .routine-check-text { color: var(--check-ink); }
 
 /* (루틴은 시간 옆 매주·매달 체크로 바로 고릅니다) */
@@ -1297,7 +1273,24 @@ html.modal-open body {
 }
 .day-inline-sub { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-inline-list { list-style: none; margin: 0; padding: 9px 0 6px; display: flex; flex-direction: column; gap: 2px; }
-.day-inline .task { height: auto; min-height: 24px; cursor: default; }
+.day-inline .task { height: auto; min-height: 24px; cursor: default; flex-wrap: wrap; row-gap: 2px; }
+.day-inline .task.has-memo { cursor: pointer; }
+.day-inline .task.has-memo:hover { background: var(--surface-2); }
+
+/* 일정 줄 아래로 펼치는 메모 — 시간 칸(34px)+간격(5px)+줄 여백(3px) = 필 시작선 42px */
+.task-memo {
+  /* 시간 칸 + 칸 사이 간격 만큼 들여쓰기 → 일정 필(.task-title) 시작선과 같은 세로 선 */
+  flex: 0 0 calc(100% - var(--time-col, 34px) - var(--task-gap, 5px));
+  margin: 1px 0 3px calc(var(--time-col, 34px) + var(--task-gap, 5px));
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-3);
+  letter-spacing: -.005em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
 .day-inline .task .task-title { font-size: 13px; line-height: 16px; }
 .day-inline-head .day-add-btn { opacity: 1; margin-left: auto; }
 .day-inline .inline-form { padding: 2px 0 4px; }
@@ -1312,6 +1305,20 @@ html.modal-open body {
 }
 .day-empty { font-size: 11.5px; color: var(--ink-4); padding: 6px 4px 10px; }
 .day-add-hint { margin: 8px 0 0; font-size: 11px; color: var(--ink-4); }
+
+/* 월간 화면은 넘겨보는 화면 — 글자가 드래그·선택되거나 롱프레스 사전/복사 팝업이 뜨지 않게 */
+.month, .month-hint, .mcell, .month-grid,
+.day-panel, .day-panel-list .task, .day-inline, .day-inline-list .task, .task-memo {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* 한 줄 기록 입력칸은 예외 — 글자를 고를 수 있어야 합니다 */
+.day-inline input, .day-inline textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 
 /* ── 하루 한 장 사진 ── */
 
@@ -1353,11 +1360,9 @@ html.modal-open body {
   border-radius: 14px;
   background: var(--surface-3);
   overflow: hidden;
-  cursor: pointer;
   box-shadow: 0 6px 18px rgba(17, 24, 39, .13);
 }
-.photo-frame:hover .photo-img { transform: scale(1.03); }
-.photo-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.photo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-side { display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1 1 auto; }
 .photo-label { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink-4); }
 .photo-caption {
@@ -1614,11 +1619,9 @@ html.modal-open body {
   .topbar { column-gap: 10px; row-gap: 6px; padding: 2px 0 10px; margin-bottom: 10px; }
   .tb-left { min-width: 0; }
   .tb-right { gap: 4px; }
-  .tb-sep { margin: 0 9px; }
   .app-title { font-size: 16.5px; max-width: 52vw; }
   .month-label { font-size: 13px; width: 172px; }
   .nav-btn { width: 30px; height: 30px; font-size: 19px; }
-  .today-btn { padding: 4px 11px; }
   .pill { flex: 0 0 auto; justify-content: center; padding: 5px 7px; font-size: 11.5px; }
   .viewtabs button { padding: 5px 11px; }
   .sync-text { display: none; }
@@ -1686,7 +1689,7 @@ html.modal-open body {
   .day-body { padding: 8px 0 2px; }
   .day-name { font-size: 15px; }
   .day-num { font-size: 13.5px; }
-  .task { min-height: 26px; gap: 6px; padding: 2px 5px 2px 3px; }
+  .task { min-height: 26px; --task-gap: 6px; gap: var(--task-gap); padding: 2px 5px 2px 3px; }
   .task.is-routine { padding-left: 3px; }
   .task-title { font-size: 13px; line-height: 16px; }
   .task-time { font-size: 10.5px; }
