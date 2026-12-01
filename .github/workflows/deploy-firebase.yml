@@ -1,0 +1,33 @@
+name: Deploy to Firebase Hosting
+
+# main 브랜치에 push되면 ourplanesss.web.app (Firebase Hosting live)으로 자동 배포합니다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ourplanesss
+          workload_identity_provider: projects/916363146283/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: gh-deployer@ourplanesss.iam.gserviceaccount.com
+
+      - name: Deploy to Firebase Hosting (live)
+        run: npx --yes firebase-tools@15 deploy --only hosting --project ourplanesss --non-interactive
