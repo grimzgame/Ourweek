@@ -523,13 +523,6 @@ input, textarea { font-family: inherit; color: inherit; }
   display: inline-flex;
   align-items: center;
 }
-.task-check-count {
-  flex: none;
-  font-size: 9.5px;
-  color: var(--ink-4);
-  font-variant-numeric: tabular-nums;
-  padding: 0 1px;
-}
 
 .inline-form { min-height: var(--row); display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
 .inline-input {
@@ -903,31 +896,6 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .text-btn:hover { background: var(--surface-3); color: var(--ink); }
 
-.checklist { display: flex; flex-direction: column; gap: 2px; }
-.check-empty { font-size: 11.5px; color: var(--ink-4); padding: 3px 2px; }
-.check-item { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.check-item .task-check { flex: none; border-color: var(--line-mid); border-radius: 0; }
-.check-item.is-done .task-check { background: var(--ink); border-color: var(--ink); }
-.check-item.is-done .task-check::after { opacity: 1; transform: rotate(-45deg) scale(1); }
-.check-text {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  font-size: 12.5px;
-  color: var(--ink);
-  padding: 3px 0;
-  outline: none;
-  border-bottom: 1px solid transparent;
-}
-.check-text:focus { border-bottom-color: var(--line-2); }
-.check-item.is-done .check-text { color: var(--ink-4); text-decoration: line-through; }
-.check-del {
-  border: 0; background: transparent; color: var(--ink-4);
-  cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 0;
-}
-.check-del:hover { background: var(--surface-3); color: var(--ink-2); }
-
 .quick-moves { display: flex; flex-wrap: wrap; gap: 6px; }
 .quick-btn {
   border: 1.5px solid var(--line-mid);
@@ -1007,7 +975,6 @@ input, textarea { font-family: inherit; color: inherit; }
   text-overflow: ellipsis;
 }
 .day-inline-sub { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.day-inline-close { flex: none; font-size: 20px; color: var(--ink-3); border: 0; }
 .day-inline-list { list-style: none; margin: 0; padding: 2px 0 6px; display: flex; flex-direction: column; gap: 1px; }
 .day-inline .task { height: auto; min-height: 34px; cursor: pointer; }
 .day-inline .task .task-title { font-size: 13px; line-height: 16px; }
