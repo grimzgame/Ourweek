@@ -31,7 +31,7 @@
   };
 
   const el = {};
-  const BUILD = '7';
+  const BUILD = '8';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -287,7 +287,10 @@
     const done = S.isDoneOn(t, iso);
     // 시간 → 매주/매달 → 제목
     const bits = [];
-    if (t.time) bits.push('<span class="task-time">' + esc(t.time) + '</span>');
+    // 시간이 없는 줄도 같은 폭의 빈 자리를 두어 필이 같은 세로 선에서 시작합니다.
+    bits.push(t.time
+      ? '<span class="task-time">' + esc(t.time) + '</span>'
+      : '<span class="task-time is-empty" aria-hidden="true"></span>');
     if (routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
     bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
     if (t.memo) {
@@ -379,6 +382,29 @@
     return out;
   }
 
+  /* 월간 미니 라벨: 칸에 들어가는 글자 수만큼만 남기고 나머지는 조용히 자릅니다.
+   * (text-overflow: clip 만으로는 마지막 글자가 반쯤 잘려 지저분해집니다) */
+  function fitChipTexts(root) {
+    if (!root) return;
+    root.querySelectorAll('.chip-text').forEach(node => {
+      const full = node.textContent;
+      if (!full) return;
+      // 숨겨진 화면(주간 보기)에서는 폭을 잴 수 없으니 건너뜁니다.
+      if (!node.clientWidth) return;
+      node.textContent = full;
+      if (node.scrollWidth <= node.clientWidth + 0.5) return;
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        node.textContent = full.slice(0, mid);
+        if (node.scrollWidth <= node.clientWidth + 0.5) lo = mid; else hi = mid - 1;
+      }
+      node.textContent = full.slice(0, Math.max(1, lo));
+      const chip = node.closest('.chip');
+      if (chip) chip.title = full;
+    });
+  }
+
   function renderMonth(data) {
     // 그 달의 사진만 불러옵니다 (Firebase 모드에서 달을 넘길 때 다시 구독)
     S.loadPhotos(view.monthAnchor);
@@ -412,7 +438,6 @@
       const chips = all.slice(0, max).map(t =>
         '<span class="chip" data-who="' + t.who + '" data-routine="' + (t.routine ? 'routine' : 'normal') + '"' +
         ' data-done="' + S.isDoneOn(t, iso) + '">' +
-        '<span class="chip-dot" aria-hidden="true"></span>' +
         '<span class="chip-text">' + esc(t.title) + '</span></span>').join('');
       const more = all.length > max ? '<span class="chip-more">+' + (all.length - max) + '</span>' : '';
 
@@ -425,6 +450,7 @@
         '<span class="mcell-chips">' + chips + more + '</span>' +
         '</button>';
     }).join('');
+    fitChipTexts(el.monthGrid);
   }
 
   function renderGate() {
@@ -729,7 +755,9 @@
       }
       const done = S.isDoneOn(t, iso);
       const bits = [];
-      if (t.time) bits.push('<span class="task-time">' + esc(t.time) + '</span>');
+      bits.push(t.time
+        ? '<span class="task-time">' + esc(t.time) + '</span>'
+        : '<span class="task-time is-empty" aria-hidden="true"></span>');
       if (t.routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
       bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
       return '<li class="task task-wide' + (done ? ' is-done' : '') + (t.routine ? ' is-routine' : '') +
@@ -1799,6 +1827,14 @@
       reloading = true;
       location.reload();
     });
+    let fitTimer = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => {
+        if (view.mode === 'month') fitChipTexts(el.monthGrid);
+      }, 120);
+    });
+
     window.addEventListener('load', () => {
       navigator.serviceWorker
         .register('sw.js', { updateViaCache: 'none' })

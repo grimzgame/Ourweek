@@ -28,15 +28,15 @@
 }
 
 /* ───────── 6가지 사람 색 (일반 / 루틴) ─────────
- * --pill-bg / --pill-ink 는 제목 형광펜(풀 필) 색입니다.
- * 진한 색은 흰 글자, 밝은 파스텔은 진한 잉크 글자로 명도 대비를 확보합니다. */
+ * --pill-bg / --pill-ink 는 제목 풀 필(형광펜) 색입니다.
+ * 필 배경은 여섯 색 모두 은은한 파스텔, 글자는 전부 볼드 없는 검은 잉크(#111827) 한 가지입니다. */
 
-[data-who="kevin"][data-routine="normal"] { --accent: #15803D; --tint: #DCFCE7; --edge: #86EFAC; --pill-bg: #15803D; --pill-ink: #FFFFFF; }
-[data-who="kevin"][data-routine="routine"] { --accent: #4D7C0F; --tint: #ECFCCB; --edge: #BEF264; --pill-bg: #A3E635; --pill-ink: #1A2E05; }
-[data-who="heechan"][data-routine="normal"] { --accent: #1D4ED8; --tint: #DBEAFE; --edge: #93C5FD; --pill-bg: #1D4ED8; --pill-ink: #FFFFFF; }
-[data-who="heechan"][data-routine="routine"] { --accent: #0E7490; --tint: #CFFAFE; --edge: #67E8F9; --pill-bg: #67E8F9; --pill-ink: #083344; }
-[data-who="both"][data-routine="normal"] { --accent: #BE185D; --tint: #FCE7F3; --edge: #F9A8D4; --pill-bg: #DB2777; --pill-ink: #FFFFFF; }
-[data-who="both"][data-routine="routine"] { --accent: #B91C1C; --tint: #FEE2E2; --edge: #FCA5A5; --pill-bg: #B91C1C; --pill-ink: #FFFFFF; }
+[data-who="kevin"][data-routine="normal"] { --accent: #15803D; --tint: #DCFCE7; --edge: #86EFAC; --pill-bg: #D2F2E2; --pill-ink: #111827; }
+[data-who="kevin"][data-routine="routine"] { --accent: #4D7C0F; --tint: #ECFCCB; --edge: #BEF264; --pill-bg: #E7F7C3; --pill-ink: #111827; }
+[data-who="heechan"][data-routine="normal"] { --accent: #1D4ED8; --tint: #DBEAFE; --edge: #93C5FD; --pill-bg: #D3E2FC; --pill-ink: #111827; }
+[data-who="heechan"][data-routine="routine"] { --accent: #0E7490; --tint: #CFFAFE; --edge: #67E8F9; --pill-bg: #BFEEF7; --pill-ink: #111827; }
+[data-who="both"][data-routine="normal"] { --accent: #BE185D; --tint: #FCE7F3; --edge: #F9A8D4; --pill-bg: #FBD5E4; --pill-ink: #111827; }
+[data-who="both"][data-routine="routine"] { --accent: #B91C1C; --tint: #FEE2E2; --edge: #FCA5A5; --pill-bg: #FBD2CD; --pill-ink: #111827; }
 
 * { box-sizing: border-box; }
 
@@ -464,11 +464,6 @@ input, textarea { font-family: inherit; color: inherit; }
 .task[data-who="both"] .task-title::before { content: "❤️"; }
 .task-title::before { margin-right: 3px; font-size: .95em; }
 
-.chip[data-who="kevin"]::before { content: "🐵"; }
-.chip[data-who="heechan"]::before { content: "🐷"; }
-.chip[data-who="both"]::before { content: "❤️"; }
-.chip::before { font-size: 8.5px; margin-right: 1px; line-height: 1; }
-
 .seg-who button[data-who="kevin"]::before { content: "🐵 "; }
 .seg-who button[data-who="heechan"]::before { content: "🐷 "; }
 .seg-who button[data-who="both"]::before { content: "❤️ "; }
@@ -523,7 +518,7 @@ input, textarea { font-family: inherit; color: inherit; }
   padding: 0 2px;
   margin-top: 1px;
 }
-.task-anniv .task-title { font-weight: 700; }
+.task-anniv .task-title { font-weight: 400; }
 .task-anniv .anniv-mark {
   flex: none;
   font-size: 9px;
@@ -536,7 +531,9 @@ input, textarea { font-family: inherit; color: inherit; }
 .task-check {
   flex: none;
   width: 15px; height: 15px;
-  margin-top: 1px;
+  /* 제목 필 첫 줄과 같은 높이 — 한 줄 행에서 정확히 중앙 */
+  align-self: flex-start;
+  margin-top: .5px;
   margin: 0;
   padding: 0;
   border: 1.5px solid var(--line-mid);
@@ -548,12 +545,12 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .task[data-who] .task-check { border-color: var(--edge); }
 .task-check:hover { border-color: var(--ink); }
-/* 체크 표시는 굵고 또렷한 SVG (stroke-width 2.9) */
+/* 체크 표시는 가볍고 단정한 선 (stroke-width 2.05) */
 .task-check::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.1 6.2l2.7 2.8 5.2-5.4' fill='none' stroke='%23ffffff' stroke-width='2.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  background: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.1l2.3 2.4 4.7-4.9' fill='none' stroke='%23ffffff' stroke-width='2.05' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
   opacity: 0;
   transform: scale(.55);
   transition: opacity .14s ease, transform .16s ease;
@@ -589,6 +586,11 @@ input, textarea { font-family: inherit; color: inherit; }
 
 .task-time {
   flex: none;
+  /* 시간이 없어도 같은 폭을 비워 모든 필이 같은 세로 선에서 시작 */
+  width: 34px;
+  max-width: 34px;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 650;
   color: var(--ink-2);
@@ -596,6 +598,7 @@ input, textarea { font-family: inherit; color: inherit; }
   letter-spacing: -.02em;
   padding-top: 1px;
 }
+.task-time.is-empty { visibility: hidden; }
 
 .task-title {
   font-size: 12px;
@@ -615,7 +618,8 @@ input, textarea { font-family: inherit; color: inherit; }
   border-radius: 11px;
   background: var(--pill-bg, var(--tint));
   color: var(--pill-ink, var(--ink));
-  font-weight: 600;
+  /* 볼드 없이 — 파스텔 필 위 검은 일반 굵기 글씨 */
+  font-weight: 400;
 }
 .task-text {
   display: inline;
@@ -780,14 +784,12 @@ input, textarea { font-family: inherit; color: inherit; }
   color: var(--pill-ink, var(--ink));
   font-size: 10px;
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -.01em;
   overflow: hidden;
 }
-.chip-dot { width: 4px; height: 4px; border-radius: 999px; background: currentColor; opacity: .8; flex: none; }
-.chip[data-routine="routine"] .chip-dot { background: transparent; box-shadow: inset 0 0 0 1.2px currentColor; opacity: .9; }
-.chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.chip[data-done="true"] { opacity: .45; }
+.chip-text { overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0; }
+.chip[data-done="true"] { opacity: .55; }
 .chip[data-done="true"] .chip-text { text-decoration: line-through; }
 .chip-more { font-size: 9.5px; color: var(--ink-4); padding-left: 3px; font-variant-numeric: tabular-nums; }
 
@@ -1517,7 +1519,7 @@ html.modal-open body {
   .task-title { font-size: 13px; line-height: 16px; }
   .task-time { font-size: 10.5px; }
   .task-check { width: 17px; height: 17px; border-radius: 50%; }
-  .task-check::after { left: 3.6px; top: 1.4px; width: 7.4px; height: 6px; border-left-width: 2.9px; border-bottom-width: 2.9px; }
+  .task-check::after { inset: 0; background-size: 12px 12px; }
   .day-add-btn { width: 21px; height: 21px; font-size: 13px; opacity: 1; }
 
   /* 월간: 한눈에 — 미니 라벨 + 살짝 사진 */
@@ -1529,8 +1531,6 @@ html.modal-open body {
   .mcell.is-today .mcell-num { min-width: 18px; height: 18px; font-size: 11.5px; }
   .mcell-chips { display: flex; flex-direction: column; gap: 1.5px; align-items: flex-start; }
   .chip { font-size: 8.5px; padding: 1px 3px; gap: 1px; line-height: 1.28; }
-  .chip-dot { display: none; }
-  .chip::before { font-size: 7.5px; margin-right: 0; }
   .chip-more { font-size: 8px; padding-left: 0; text-align: right; }
   .mcell-dots { display: none; }
   .mcell.has-photo::after { background: linear-gradient(180deg, rgba(255,255,255,.8) 0%, rgba(255,255,255,.4) 100%); }
