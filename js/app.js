@@ -7,7 +7,7 @@
   const U = S.util;
 
   const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
-  const PERSON_LABEL = { byeongcheon: '병천', heechan: '희찬', both: '같이' };
+  const PERSON_LABEL = { kevin: '병천', heechan: '희찬', both: '같이' };
   const ROUTINE_LABEL = { weekly: '매주', monthly: '매달' };
   const MEMO_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 1.7l2 2-6 6-2.6.6.6-2.6z"/></svg>';
 
@@ -188,7 +188,7 @@
   }
 
   function renderFilters() {
-    const defs = [['all', '전체'], ['byeongcheon', '병천'], ['heechan', '희찬'], ['both', '같이']];
+    const defs = [['all', '전체'], ['kevin', '병천'], ['heechan', '희찬'], ['both', '같이']];
     el.filters.innerHTML = defs.map(([key, label]) => {
       const dot = key === 'all' ? '' : '<span class="pill-dot" data-who="' + key + '" data-routine="normal"></span>';
       return '<button class="pill' + (view.filter === key ? ' is-active' : '') + '" type="button" data-filter="' +
@@ -685,8 +685,8 @@
 
   function renderLegend() {
     const rows = [
-      ['byeongcheon', 'normal', '병천'],
-      ['byeongcheon', 'routine', '병천 루틴'],
+      ['kevin', 'normal', '병천'],
+      ['kevin', 'routine', '병천 루틴'],
       ['heechan', 'normal', '희찬'],
       ['heechan', 'routine', '희찬 루틴'],
       ['both', 'normal', '같이'],

@@ -14,8 +14,10 @@
   const BANNER_KEY = 'couple-planner.banner-dismissed';
   const CLIENT_ID = Math.random().toString(36).slice(2);
   const SOMEDAY_KEYS = ['memo'];
-  const WHO = ['byeongcheon', 'heechan', 'both'];
-  const WHO_ALIAS = { kevin: 'byeongcheon' };
+  // 화면에는 '병천'으로 보이지만 저장 id 는 예전 그대로 kevin 을 씁니다.
+  // (예전 버전 앱이 열려 있는 기기에서 저장해도 담당이 '같이'로 덮이지 않게)
+  const WHO = ['kevin', 'heechan', 'both'];
+  const WHO_ALIAS = { byeongcheon: 'kevin' };
   const ROUTINE_TYPES = ['weekly', 'monthly'];
 
   /* ── 날짜 유틸 ── */
@@ -183,21 +185,21 @@
         // 일반 일정
         task({ title: '아침에 같이 산책', who: 'both', time: '08:00', done: true, date: rel(-1) }),
         task({ title: '저녁 김치찌개 끓이기', who: 'heechan', time: '19:00', date: rel(0) }),
-        task({ title: '헬스장 40분', who: 'byeongcheon', time: '21:00', date: rel(0) }),
+        task({ title: '헬스장 40분', who: 'kevin', time: '21:00', date: rel(0) }),
         task({ title: '퇴근하고 카페 데이트', who: 'both', time: '20:00', memo: '집 근처 조용한 곳으로', date: rel(1) }),
-        task({ title: '포켓몬 카드 정리', who: 'byeongcheon', date: rel(1), checklist: [
+        task({ title: '포켓몬 카드 정리', who: 'kevin', date: rel(1), checklist: [
           { id: uid('c'), text: '싱글카드 분류', done: true },
           { id: uid('c'), text: '번개장터에 올릴 것 골라두기', done: false },
         ] }),
         task({ title: '넷플릭스 볼 거 고르기', who: 'both', done: true, date: rel(-1) }),
-        task({ title: '친구들 모임', who: 'byeongcheon', time: '21:00', date: rel(2) }),
+        task({ title: '친구들 모임', who: 'kevin', time: '21:00', date: rel(2) }),
         task({ title: '주말 데이트 — 전시 보기', who: 'both', time: '14:00', memo: '표 예매해두기', date: rel(3), checklist: [
           { id: uid('c'), text: '예매하기', done: true },
           { id: uid('c'), text: '가는 길 확인', done: false },
         ] }),
 
         // 루틴 (매주 / 매달) — 6가지 색을 한 화면에서 볼 수 있게
-        task({ title: '헬스장 가기', who: 'byeongcheon', time: '07:00', date: rel(-1), routine: 'weekly',
+        task({ title: '헬스장 가기', who: 'kevin', time: '07:00', date: rel(-1), routine: 'weekly',
                completedDates: [rel(-1)] }),
         task({ title: '요가 · 스트레칭', who: 'heechan', time: '19:30', date: rel(-2), routine: 'weekly' }),
         task({ title: '집 청소', who: 'both', time: '10:00', date: d(0).slice(0, 8) + '01', routine: 'monthly' }),
@@ -208,7 +210,7 @@
         task({ title: '제주도 여행 계획 짜기', who: 'both', someday: 'memo' }),
         task({ title: '커플 요리 클래스 알아보기', who: 'heechan', someday: 'memo' }),
         task({ title: '성수동 카페 투어 · 남산 야경', who: 'both', someday: 'memo' }),
-        task({ title: '희찬 생일 선물 아이디어', who: 'byeongcheon', someday: 'memo' }),
+        task({ title: '희찬 생일 선물 아이디어', who: 'kevin', someday: 'memo' }),
         task({ title: '집들이 메뉴 후보', who: 'both', someday: 'memo' }),
       ],
     });

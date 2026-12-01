@@ -25,8 +25,8 @@
 
 /* ───────── 6가지 사람 색 (일반 / 루틴) ───────── */
 
-[data-who="byeongcheon"][data-routine="normal"] { --accent: #15803D; --tint: #DCFCE7; --edge: #86EFAC; }
-[data-who="byeongcheon"][data-routine="routine"] { --accent: #4D7C0F; --tint: #ECFCCB; --edge: #BEF264; }
+[data-who="kevin"][data-routine="normal"] { --accent: #15803D; --tint: #DCFCE7; --edge: #86EFAC; }
+[data-who="kevin"][data-routine="routine"] { --accent: #4D7C0F; --tint: #ECFCCB; --edge: #BEF264; }
 [data-who="heechan"][data-routine="normal"] { --accent: #1D4ED8; --tint: #DBEAFE; --edge: #93C5FD; }
 [data-who="heechan"][data-routine="routine"] { --accent: #0E7490; --tint: #CFFAFE; --edge: #67E8F9; }
 [data-who="both"][data-routine="normal"] { --accent: #BE185D; --tint: #FCE7F3; --edge: #F9A8D4; }
@@ -877,10 +877,10 @@ input, textarea { font-family: inherit; color: inherit; }
 .seg button:hover { color: var(--ink-2); }
 .seg button.is-active { background: var(--surface); box-shadow: 0 1px 2px rgba(17,24,39,.08); color: var(--ink); font-weight: 650; }
 
-.seg-who button[data-who="byeongcheon"].is-active { color: #15803D; background: #DCFCE7; box-shadow: none; }
+.seg-who button[data-who="kevin"].is-active { color: #15803D; background: #DCFCE7; box-shadow: none; }
 .seg-who button[data-who="heechan"].is-active { color: #1D4ED8; background: #DBEAFE; box-shadow: none; }
 .seg-who button[data-who="both"].is-active { color: #BE185D; background: #FCE7F3; box-shadow: none; }
-.seg-who[data-routine="routine"] button[data-who="byeongcheon"].is-active { color: #4D7C0F; background: #ECFCCB; }
+.seg-who[data-routine="routine"] button[data-who="kevin"].is-active { color: #4D7C0F; background: #ECFCCB; }
 .seg-who[data-routine="routine"] button[data-who="heechan"].is-active { color: #0E7490; background: #CFFAFE; }
 .seg-who[data-routine="routine"] button[data-who="both"].is-active { color: #B91C1C; background: #FEE2E2; }
 
