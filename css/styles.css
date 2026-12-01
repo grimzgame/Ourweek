@@ -25,6 +25,11 @@
   --font: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
           "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
   --row: 28px;
+  /* 키보드가 올라왔을 때 JS 가 실제 보이는 화면 높이/아래 여백으로 바꿉니다 */
+  --vv-h: 100vh;
+  --vv-bottom: 0px;
+  /* 손가락으로 누르기 좋은 최소 크기 */
+  --tap: 44px;
 }
 
 /* ───────── 6가지 사람 색 (일반 / 루틴) ─────────
@@ -57,6 +62,19 @@ body {
   overscroll-behavior-x: auto;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* 터치: 더블탭 확대·탭 지연 없이 바로 반응하게 합니다. */
+button,
+[role="button"],
+.icon-btn,
+.seg button,
+.quick-btn,
+.danger-btn,
+.primary-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled { cursor: default; }
 
 body.dragging {
   cursor: grabbing;
@@ -945,6 +963,7 @@ html.modal-open body {
   letter-spacing: -.02em;
 }
 .sheet-close { flex: none; font-size: 20px; color: var(--ink-4); }
+.sheet-close:active { background: var(--surface-3); color: var(--ink); }
 
 .sheet-body {
   padding: 4px 18px 14px;
@@ -1159,6 +1178,7 @@ html.modal-open body {
   transition: all .15s ease;
 }
 .danger-btn:hover { background: #FEF2F2; border-color: #FCA5A5; }
+.danger-btn:active { background: #FEE2E2; border-color: #F87171; }
 
 /* 인라인 날짜 패널 (월간에서 메모 자리에 펼쳐짐) */
 .day-inline {
@@ -1456,6 +1476,7 @@ html.modal-open body {
   bottom: calc(22px + env(safe-area-inset-bottom));
   transform: translate(-50%, 12px);
   z-index: 250;
+  pointer-events: none;   /* 시트 위에 떠도 아래 버튼의 탭을 막지 않습니다 */
   background: var(--ink);
   color: #fff;
   border-radius: 14px;
@@ -1475,6 +1496,7 @@ html.modal-open body {
   background: rgba(255,255,255,.16);
   color: #fff;
   border-radius: 999px;
+  pointer-events: auto;   /* '취소'만 직접 누를 수 있게 */
   padding: 4px 9px;
   font-size: 11.5px;
   cursor: pointer;
@@ -1606,9 +1628,9 @@ html.modal-open body {
     left: 0;
     right: 0;
     top: auto;
-    bottom: 0;
+    bottom: var(--vv-bottom, 0px);   /* 키보드가 올라오면 키보드 위까지 올라옵니다 */
     width: 100%;
-    max-height: 92svh;
+    max-height: min(92svh, calc(var(--vv-h, 100vh) - 8px));
     border-radius: 0;
     border-bottom: 0;
     transform: translateY(14px) scale(1);
@@ -1622,10 +1644,17 @@ html.modal-open body {
     border-radius: 0;
     margin: 8px auto 0;
   }
-  .sheet-top { padding: 12px 16px 10px; }
-  .sheet-body { padding: 2px 16px 14px; }
-  .sheet-foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .sheet-top { padding: 8px 16px 8px; }
+  .sheet-body { padding: 2px 16px 14px; min-height: 0; }
+  .sheet-foot { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
   .sheet-title { font-size: 16px; }
+  /* 손가락으로 정확히 누를 수 있게 ×·삭제·추가 버튼을 키웁니다 (보이는 글자 크기는 그대로) */
+  .sheet-close { width: var(--tap); height: var(--tap); margin: -7px -8px -7px 0; font-size: 22px; }
+  .danger-btn { min-height: var(--tap); min-width: 68px; padding: 0 18px; font-size: 12.5px; }
+  .primary-btn.sheet-save { min-height: var(--tap); padding: 0 20px; font-size: 13px; }
+  .sheet-foot-btns { gap: 10px; }
+  .seg button { min-height: 36px; }
+  .quick-btn { min-height: 38px; display: inline-flex; align-items: center; }
   .field { padding: 10px 0; }
   .field-label { width: 46px; font-size: 10.5px; }
   .field-time { gap: 8px; }

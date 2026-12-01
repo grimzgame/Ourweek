@@ -30,12 +30,43 @@
   };
 
   const el = {};
-  const BUILD = '8';
+  const BUILD = '12';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
   function on(node, type, fn, opts) {
     if (node && typeof node.addEventListener === 'function') node.addEventListener(type, fn, opts);
+  }
+
+  /**
+   * 모바일 전용 보강: 시트의 ×·삭제처럼 "한 번 누르면 끝"인 버튼은
+   * click 이 삼켜지는 경우(키보드 닫힘, 시트가 미끄러져 올라오는 중의 탭,
+   * 안드로이드 크롬의 더블탭 확대)에도 손가락을 떼는 순간 한 번 실행합니다.
+   * click 이 정상적으로 오면 click 쪽만 실행되고, pointerup 쪽은 같은 탭으로 보고
+   * 건너뜁니다(450ms).
+   */
+  function bindTap(node, handler) {
+    if (!node) return;
+    let last = 0;
+    let touchDown = false;
+    function fire() {
+      const now = Date.now();
+      if (now - last < 450) return;
+      last = now;
+      handler();
+    }
+    on(node, 'pointerdown', e => {
+      touchDown = e.pointerType === 'touch' || e.pointerType === 'pen';
+    });
+    on(node, 'pointercancel', () => { touchDown = false; });
+    on(node, 'click', fire);
+    on(node, 'pointerup', e => {
+      if (!touchDown) return;
+      touchDown = false;
+      if (e.pointerType && e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      // click 이 올 시간(약 100ms)을 조금 기다렸다가, 안 왔을 때만 실행합니다.
+      setTimeout(fire, 160);
+    });
   }
   let sheetSaveTimer = null;
   let titleTimer = null;
@@ -481,6 +512,22 @@
   let modalLockY = 0;
   let modalLockPad = 0;
   let modalUnlockTimer = 0;
+  let lastModalOpenedAt = 0;
+
+  /* 시트가 화면 아래에 붙어 있으면 키보드가 올라왔을 때 아래쪽(삭제 버튼)이 가립니다.
+   * 안드로이드 크롬은 키보드가 떠도 '보이는 화면(visualViewport)'만 줄어들기 때문에
+   * 시트를 보이는 화면의 아래 끝까지 올리고 높이도 그 만큼만 씁니다. */
+  function syncViewport() {
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    if (!vv || !root) return;
+    const innerH = window.innerHeight || 0;
+    const h = Math.round(vv.height || innerH || 0);
+    const bottom = Math.max(0, Math.round(innerH - (vv.offsetTop || 0) - h));
+    root.style.setProperty('--vv-h', h + 'px');
+    root.style.setProperty('--vv-bottom', bottom + 'px');
+    root.classList.toggle('keyboard-open', bottom > 90);
+  }
 
   function lockPageScroll() {
     modalOpenCount += 1;
@@ -519,6 +566,8 @@
   function showModal(panel, backdrop) {
     // 이미 열려 있는 시트를 다시 열어도 잠금 횟수가 어긋나지 않게 합니다.
     const alreadyOpen = panel.classList.contains('is-open');
+    lastModalOpenedAt = Date.now();
+    syncViewport();
     if (!alreadyOpen) lockPageScroll();
     backdrop.hidden = false;
     panel.hidden = false;
@@ -533,6 +582,7 @@
     panel.classList.remove('is-open');
     backdrop.classList.remove('is-open');
     if (wasOpen) unlockPageScroll(190);
+    setTimeout(syncViewport, 0);
     setTimeout(() => {
       if (!panel.classList.contains('is-open')) { panel.hidden = true; backdrop.hidden = true; }
     }, 190);
@@ -644,6 +694,9 @@
 
   function closeSheet(skipSave) {
     if (!view.sheetId && !view.sheetNew) return;
+    // 키보드가 올라온 채로 닫으면 화면이 늦게 제자리로 돌아오므로 먼저 접습니다.
+    const active = document.activeElement;
+    if (active && active !== document.body && typeof active.blur === 'function') active.blur();
     clearTimeout(sheetSaveTimer);
     if (!view.sheetNew && !skipSave) flushSheet();
     view.sheetId = null;
@@ -1434,14 +1487,27 @@
       if (drag.tx && drag.tx.active) e.preventDefault();
     });
 
+    /* 보이는 화면(키보드) 크기 추적 */
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
+    }
+
     /* 시트 */
     [el.sheetBackdrop, el.moveBackdrop, el.settingsBackdrop].forEach(blockBackdropScroll);
     blockBackdropScroll(el.cropBackdrop);
-    on(el.sheetClose, 'click', () => closeSheet());
-    on(el.sheetBackdrop, 'click', () => closeSheet());
+    bindTap(el.sheetClose, () => closeSheet());
+    // 열리자마자 같은 탭의 click 이 배경에 닿아 시트가 바로 닫히지 않게 잠깐 무시합니다.
+    on(el.sheetBackdrop, 'click', () => {
+      if (Date.now() - lastModalOpenedAt < 400) return;
+      closeSheet();
+    });
     on(el.sheetTitle, 'input', scheduleSheetSave);
     on(el.sheetTime, 'input', scheduleSheetSave);
-    on(el.sheetSave, 'click', saveNewSheet);
+    bindTap(el.sheetSave, saveNewSheet);
     on(el.sheetTitle, 'keydown', e => {
       if (e.key === 'Enter' && view.sheetNew) { e.preventDefault(); saveNewSheet(); }
     });
@@ -1521,13 +1587,16 @@
     });
 
     /* 루틴 회차 이동 질문 */
-    on(el.moveClose, 'click', closeMovePrompt);
-    on(el.moveCancel, 'click', closeMovePrompt);
-    on(el.moveBackdrop, 'click', closeMovePrompt);
-    on(el.moveException, 'click', () => applyMovePrompt('exception'));
-    on(el.moveSeries, 'click', () => applyMovePrompt('series'));
+    bindTap(el.moveClose, closeMovePrompt);
+    bindTap(el.moveCancel, closeMovePrompt);
+    on(el.moveBackdrop, 'click', () => {
+      if (Date.now() - lastModalOpenedAt < 400) return;
+      closeMovePrompt();
+    });
+    bindTap(el.moveException, () => applyMovePrompt('exception'));
+    bindTap(el.moveSeries, () => applyMovePrompt('series'));
 
-    on(el.sheetDelete, 'click', () => {
+    bindTap(el.sheetDelete, () => {
       if (!view.sheetId) return;
       const id = view.sheetId;
       const t = S.findTask(id);
