@@ -22,7 +22,8 @@
     sheetOcc: '',
     sheetPrevTitle: '',
     settingsOpen: false,
-    dayIso: null,
+    dayIso: null,      // 월간에서 고른 날짜 (메모 자리에 인라인으로 보여줍니다)
+    movePrompt: null,  // 루틴 회차 이동 질문 { id, fromIso, place, fromSheet }
   };
 
   const el = {};
@@ -78,12 +79,14 @@
   const IDS = [
     'appTitle', 'ddayBadge', 'ddayLabel', 'ddayValue', 'prevWeek', 'nextWeek', 'monthLabel', 'todayBtn',
     'viewTabs', 'filters', 'syncBtn', 'syncDot', 'syncText', 'settingsBtn', 'demoBanner', 'bannerSetup', 'bannerClose',
-    'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint', 'memoWrap', 'memo',
-    'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo', 'sheetChecks',
+    'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint',
+    'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo',
     'sheetRoutine', 'routineBox', 'routineFreq', 'routineHint', 'colorHint',
-    'addCheck', 'quickMoves', 'quickDate', 'quickHint', 'sheetMeta', 'sheetDelete',
-    'dayBackdrop', 'daySheet', 'daySheetTitle', 'daySheetSub', 'daySheetList', 'dayAddInput', 'dayAddBtn',
-    'dayAddHint', 'daySheetMeta', 'dayGotoWeek', 'daySheetClose',
+    'quickMoves', 'quickDate', 'quickHint', 'sheetMeta', 'sheetDelete',
+    'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList', 'dayPanelAddInput', 'dayPanelAddBtn',
+    'dayPanelHint', 'dayPanelMeta', 'dayPanelGotoWeek',
+    'moveBackdrop', 'moveSheet', 'moveTitle', 'moveContext', 'moveDesc', 'moveException', 'moveExceptionSub',
+    'moveSeries', 'moveSeriesSub', 'moveMeta', 'moveClose', 'moveCancel',
     'settingsBackdrop', 'settings', 'settingsClose', 'setTitle', 'setWeekStart', 'setDdayLabel', 'setDdayDate',
     'setHideDone', 'colorLegend', 'setSyncDot', 'setSyncTitle', 'setSyncDesc', 'syncAccount', 'syncEmail', 'signOutBtn',
     'resetSample', 'clearAll',
@@ -102,6 +105,7 @@
     if (!data) return;
     if (!view.anchor) view.anchor = U.startOfWeek(U.todayISO(), data.settings.weekStart);
     if (!view.monthAnchor) view.monthAnchor = U.startOfMonth(U.todayISO());
+    if (view.mode === 'month' && !view.dayIso) view.dayIso = U.todayISO();
 
     renderHeader(data);
     renderFilters();
@@ -115,10 +119,9 @@
     } else {
       renderMonth(data);
     }
-    renderMemo(data);
+    renderDayPanelArea(data);
     renderGate();
     if (view.sheetId) updateSheetMeta();
-    if (view.dayIso && !el.daySheet.hidden) renderDaySheet();
     restoreInlineFocus();
   }
 
@@ -232,55 +235,36 @@
   function rowHTML(t, iso) {
     const routine = !!t.routine;
     const done = S.isDoneOn(t, iso);
+    // 시간 → 매주/매달 → 제목
     const bits = [];
-    if (routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
     if (t.time) bits.push('<span class="task-time">' + esc(t.time) + '</span>');
+    if (routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
     bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
-    if (t.checklist && t.checklist.length) {
-      const cdone = t.checklist.filter(c => c.done).length;
-      bits.push('<span class="task-check-count">' + cdone + '/' + t.checklist.length + '</span>');
-    } else if (t.memo) {
+    if (t.memo) {
       bits.push('<span class="task-memo-mark" title="메모 있음">' + MEMO_ICON + '</span>');
     }
     return '<li class="task' + (done ? ' is-done' : '') + (routine ? ' is-routine' : '') +
       '" role="button" tabindex="0" data-task-id="' + t.id + '" data-occur="' + iso +
       '" data-who="' + t.who + '" data-routine="' + (routine ? 'routine' : 'normal') +
-      '" data-drag="' + (routine ? 'off' : 'on') + '"' +
+      '" data-drag="on"' +
       ' title="' + esc(t.title) + (routine ? ' · ' + routineText(t) : '') + '"' +
       ' aria-label="' + esc(t.title) + (done ? ' (완료)' : '') + (routine ? ' (루틴)' : '') + '">' +
       '<button class="task-check" type="button" data-check="' + t.id + '" aria-label="완료 표시" aria-pressed="' + done + '"></button>' +
       bits.join('') + '</li>';
   }
 
-  function memoRowHTML(t) {
-    return '<li class="task memo-line" role="button" tabindex="0" data-task-id="' + t.id + '" data-memo="1" data-who="' + t.who + '"' +
-      ' aria-label="' + esc(t.title) + '">' +
-      '<span class="memo-bullet" aria-hidden="true"></span>' +
-      '<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>' +
-      (t.memo ? '<span class="task-memo-mark" title="메모 있음">' + MEMO_ICON + '</span>' : '') +
-      '</li>';
-  }
-
   function inlineHTML(key, placeholder) {
     return '<div class="inline-form" data-inline-form="' + key + '">' +
-      (key.indexOf('memo') === 0 ? '<span class="memo-bullet" aria-hidden="true"></span>' :
-        '<span class="task-check" aria-hidden="true" style="visibility:hidden"></span>') +
+      '<span class="task-check" aria-hidden="true" style="visibility:hidden"></span>' +
       '<input class="inline-input" data-inline-input type="text" maxlength="120" autocomplete="off" ' +
       'spellcheck="false" enterkeyhint="done" placeholder="' + placeholder + '" aria-label="' + placeholder + '">' +
       '</div>';
   }
 
-  function addRowHTML(key, label) {
-    return '<button class="add-row" type="button" data-add-row="' + key + '" aria-label="' + label + '">' +
-      '<span class="plus">＋</span><span>' + label + '</span></button>';
-  }
-
-  function bodyHTML(key, tasks, iso, placeholder, addLabel) {
+  function bodyHTML(key, tasks, iso, placeholder) {
     const shown = tasks.filter(t => isVisible(t, iso));
     const rows = shown.map(t => rowHTML(t, iso)).join('');
-    const tail = view.inline && view.inline.key === key
-      ? inlineHTML(key, placeholder)
-      : addRowHTML(key, addLabel);
+    const tail = view.inline && view.inline.key === key ? inlineHTML(key, placeholder) : '';
     return '<div class="day-body" data-add="' + key + '"><ul class="tasks">' + rows + '</ul>' + tail + '</div>';
   }
 
@@ -301,8 +285,10 @@
         '<header class="day-head">' +
           '<span class="day-name">' + DAY_NAMES[dow] + '</span>' +
           '<span class="day-num">' + d.getDate() + '</span>' + count +
+          '<button class="day-add-btn" type="button" data-add-day="' + iso + '" aria-label="' +
+            formatDate(iso) + '에 할 일 추가" title="할 일 추가">+</button>' +
         '</header>' +
-        bodyHTML('day:' + iso, all, iso, '할 일 적고 Enter', '할 일 추가') +
+        bodyHTML('day:' + iso, all, iso, '할 일 적고 Enter') +
         '</article>';
     }).join('');
   }
@@ -356,6 +342,7 @@
       const cls = ['mcell'];
       if (!inMonth) cls.push('is-out');
       if (iso === today) cls.push('is-today');
+      if (view.dayIso === iso) cls.push('is-selected');
       if (dow === 0) cls.push('is-sun');
       if (dow === 6) cls.push('is-sat');
 
@@ -378,17 +365,6 @@
         '<span class="mcell-dots">' + dots + '</span>' +
         '</button>';
     }).join('');
-  }
-
-  /* ── 메모 ── */
-
-  function renderMemo(data) {
-    const all = S.memoList().filter(t => isVisible(t, ''));
-    const rows = all.map(memoRowHTML).join('');
-    const tail = view.inline && view.inline.key === 'memo'
-      ? inlineHTML('memo', '메모 적고 Enter')
-      : addRowHTML('memo', '메모 추가');
-    el.memo.innerHTML = '<div class="memo-body" data-add="memo"><ul class="tasks">' + rows + '</ul>' + tail + '</div>';
   }
 
   function renderGate() {
@@ -429,7 +405,7 @@
         input.focus({ preventScroll: true });
         const len = input.value.length;
         input.setSelectionRange(len, len);
-        const card = input.closest('.day, .memo-panel');
+        const card = input.closest('.day');
         if (card && card.scrollIntoView) {
           const r = card.getBoundingClientRect();
           if (r.top < 0 || r.bottom > window.innerHeight) card.scrollIntoView({ block: 'nearest' });
@@ -458,9 +434,8 @@
       title = m[3];
     }
 
-    const partial = { title: title, time: time, who: view.filter === 'all' ? 'both' : view.filter };
-    if (key.indexOf('day:') === 0) partial.date = key.slice(4);
-    else partial.someday = 'memo';
+    if (key.indexOf('day:') !== 0) { view.inline = null; render(); return; }
+    const partial = { title: title, time: time, who: view.filter === 'all' ? 'both' : view.filter, date: key.slice(4) };
 
     view.inline = keepOpen ? { key: key, value: '', needsFocus: true } : null;
     S.addTask(partial);
@@ -503,7 +478,6 @@
     el.quickDate.value = t.date || '';
     el.sheetRoutine.checked = !!t.routine;
     renderRoutineBox(t);
-    renderChecks(t);
     updateSheetMeta();
     updateQuickHint(t);
     showModal(el.sheet, el.sheetBackdrop);
@@ -530,7 +504,7 @@
     if (!t) { el.colorHint.textContent = ''; return; }
     const who = t.who || 'both';
     const routine = !!t.routine;
-    el.colorHint.innerHTML = '<span class="swatch" data-who="' + who + '" data-routine="' + (routine ? 'routine' : 'normal') + '"></span>' +
+    el.colorHint.innerHTML = '<span class="swatch swatch-bar" data-who="' + who + '" data-routine="' + (routine ? 'routine' : 'normal') + '"></span>' +
       '<span class="color-hint-text">' + whoRoutineLabel(t) + (routine ? ' · ' + (ROUTINE_LABEL[t.routine] || '') + ' 반복' : '') + '</span>';
   }
 
@@ -589,81 +563,66 @@
   function updateQuickHint(t) {
     if (!t) return;
     if (t.routine) {
-      el.quickHint.textContent = '루틴이에요 · 날짜를 옮기면 ' + routineText(t) + ' 기준일이 바뀌어요';
+      el.quickHint.textContent = '루틴이에요 · 옮기면 이 날만 / 모든 루틴 중에 골라요';
       return;
     }
     el.quickHint.textContent = t.date ? '지금 ' + formatDate(t.date) : '지금 메모 · 날짜 없이 담아둠';
   }
 
-  function renderChecks(t) {
-    if (!t.checklist.length) {
-      el.sheetChecks.innerHTML = '<div class="check-empty">아직 없어요. 필요한 순서를 적어둬요.</div>';
-      return;
-    }
-    el.sheetChecks.innerHTML = t.checklist.map(c =>
-      '<div class="check-item' + (c.done ? ' is-done' : '') + '" data-check-id="' + c.id + '">' +
-      '<button class="task-check" type="button" data-check-toggle="' + c.id + '" aria-label="체크"><span></span></button>' +
-      '<input class="check-text" type="text" data-check-text="' + c.id + '" value="' + esc(c.text) + '" placeholder="항목">' +
-      '<button class="check-del" type="button" data-check-del="' + c.id + '" aria-label="삭제">×</button>' +
-      '</div>'
-    ).join('');
-  }
+  /* ═══════════════ 날짜 패널 (월간 · 메모 자리에 인라인으로) ═══════════════ */
 
-  function currentChecklist() {
-    const t = view.sheetId ? S.findTask(view.sheetId) : null;
-    return t ? t.checklist.slice() : [];
-  }
-
-  /* ═══════════════ 날짜 패널 (월간) ═══════════════ */
-
-  function openDaySheet(iso) {
+  function selectDay(iso) {
+    if (!U.isISO(iso)) return;
     view.dayIso = iso;
-    renderDaySheet();
-    el.dayAddInput.value = '';
-    showModal(el.daySheet, el.dayBackdrop);
-    setTimeout(() => { try { el.dayAddInput.focus({ preventScroll: true }); } catch (e) {} }, 220);
+    render();
+    requestAnimationFrame(() => {
+      try { el.dayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    });
   }
 
-  function closeDaySheet() {
-    view.dayIso = null;
-    hideModal(el.daySheet, el.dayBackdrop);
+  /** 월간에서는 달력 아래에 그날 일정이 늘 펼쳐져 있습니다. */
+  function renderDayPanelArea(data) {
+    const show = view.mode === 'month' && !!view.dayIso;
+    el.dayPanel.hidden = !show;
+    if (!show) return;
+    renderDayPanel();
   }
 
-  function renderDaySheet() {
+  function renderDayPanel() {
     const iso = view.dayIso;
     if (!iso) return;
     const all = dayList(iso);
     const shown = all.filter(t => isVisible(t, iso));
     const doneCount = all.filter(t => S.isDoneOn(t, iso)).length;
-    el.daySheetTitle.textContent = formatDate(iso);
-    el.daySheetSub.textContent = all.length ? all.length + '개 · ' + doneCount + '개 완료' : '아직 비어 있어요';
-    el.daySheetList.innerHTML = shown.map(t => {
+    el.dayPanelTitle.textContent = formatDate(iso);
+    el.dayPanelSub.textContent = all.length ? all.length + '개 · ' + doneCount + '개 완료' : '아직 비어 있어요';
+    el.dayPanelList.innerHTML = shown.map(t => {
       const done = S.isDoneOn(t, iso);
       const bits = [];
-      if (t.routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
       if (t.time) bits.push('<span class="task-time">' + esc(t.time) + '</span>');
+      if (t.routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
       bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
       return '<li class="task task-wide' + (done ? ' is-done' : '') + (t.routine ? ' is-routine' : '') +
-        '" data-task-id="' + t.id + '" data-occur="' + iso + '" data-who="' + t.who +
+        '" role="button" tabindex="0" data-task-id="' + t.id + '" data-occur="' + iso + '" data-who="' + t.who +
         '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off">' +
         '<button class="task-check" type="button" data-check="' + t.id + '" aria-label="완료 표시" aria-pressed="' + done + '"></button>' +
         bits.join('') + '</li>';
     }).join('') || '<li class="day-empty">이 날은 아직 비어 있어요. 아래에 바로 적어보세요.</li>';
 
-    el.daySheetMeta.textContent = view.filter === 'all' ? '' : PERSON_LABEL[view.filter] + ' 필터';
-    el.dayAddHint.textContent = all.some(t => t.routine) ? '루틴 회차도 여기서 함께 보여요' : '';
+    el.dayPanelMeta.textContent = view.filter === 'all' ? '' : PERSON_LABEL[view.filter] + ' 필터';
+    el.dayPanelHint.textContent = all.some(t => t.routine) ? '루틴 회차도 여기서 함께 보여요' : '';
   }
 
-  function addFromDaySheet() {
-    const title = (el.dayAddInput.value || '').trim();
+  function addFromDayPanel() {
+    const title = (el.dayPanelAddInput.value || '').trim();
     if (!view.dayIso || !title) return;
     let text = title, time = '';
     const m = text.match(/^(\d{1,2})[:.．](\d{2})\s+(.+)$/);
     if (m) { time = String(m[1]).padStart(2, '0') + ':' + m[2]; text = m[3]; }
     S.addTask({ title: text, time: time, date: view.dayIso, who: view.filter === 'all' ? 'both' : view.filter });
-    el.dayAddInput.value = '';
-    renderDaySheet();
-    try { el.dayAddInput.focus({ preventScroll: true }); } catch (e) {}
+    el.dayPanelAddInput.value = '';
+    render();
+    try { el.dayPanelAddInput.focus({ preventScroll: true }); } catch (e) {}
   }
 
   /* ═══════════════ 설정 ═══════════════ */
@@ -766,12 +725,13 @@
     drag.tx = {
       row: row,
       id: row.getAttribute('data-task-id'),
+      occ: row.getAttribute('data-occur') || '',
       startX: e.clientX,
       startY: e.clientY,
       pointerId: e.pointerId,
       type: e.pointerType || 'mouse',
       active: false,
-      noDrag: row.getAttribute('data-drag') === 'off',     // 루틴 회차·메모는 끌지 않아요
+      noDrag: row.getAttribute('data-drag') === 'off',     // 시트·날짜 패널 안의 줄은 끌지 않아요
       timer: null,
     };
     drag.lastX = e.clientX;
@@ -855,17 +815,23 @@
     if (!tx) return;
     const target = resolveDrop(x, y);
     const from = S.findTask(tx.id);
-    const prev = from ? { date: from.date, someday: from.someday } : null;
+    const occIso = tx.occ || (from && from.date) || '';
+    const prev = from ? { date: from.date } : null;
     cleanupDrag();
     if (!target) return;
 
+    // 루틴 회차: 같은 날이면 그대로, 다른 날로 가면 어떻게 옮길지 물어봅니다
+    if (from && from.routine) {
+      if (target.place.date && target.place.date === occIso) return;
+      openMovePrompt(from.id, occIso, target.place, false);
+      return;
+    }
+
     if (target.place.date && from && from.date === target.place.date && !target.beforeId) return;
-    if (target.place.someday && from && from.someday === target.place.someday && !from.date && !target.beforeId) return;
 
     S.moveTask(tx.id, target.place, target.beforeId);
-    const where = target.place.date ? formatDate(target.place.date) : '메모';
-    toast('옮겼어요 · ' + where, '실행취소', function () {
-      if (prev) S.moveTask(tx.id, prev.date ? { date: prev.date } : { someday: 'memo' });
+    toast('옮겼어요 · ' + formatDate(target.place.date), '실행취소', function () {
+      if (prev && prev.date) S.moveTask(tx.id, { date: prev.date });
     });
   }
 
@@ -909,15 +875,13 @@
   function resolveDrop(x, y) {
     const under = document.elementFromPoint(x, y);
     if (!under || !under.closest) return null;
-    const holder = under.closest('[data-drop-day], [data-drop-memo]');
+    const holder = under.closest('[data-drop-day]');
     if (!holder) return null;
 
-    const place = holder.hasAttribute('data-drop-day')
-      ? { date: holder.getAttribute('data-drop-day') }
-      : { someday: 'memo' };
+    const place = { date: holder.getAttribute('data-drop-day') };
 
     let beforeId = null;
-    const body = holder.querySelector('.day-body, .memo-body');
+    const body = holder.querySelector('.day-body');
     if (body) {
       const rows = Array.prototype.slice.call(body.querySelectorAll('.task'));
       for (let i = 0; i < rows.length; i++) {
@@ -1037,13 +1001,17 @@
       }
       if (e.target.closest('.task')) return;
       if (e.target.closest('.inline-form')) return;
+      const addDay = e.target.closest('[data-add-day]');
+      if (addDay) {
+        startInline('day:' + addDay.getAttribute('data-add-day'));
+        return;
+      }
       const addBtn = e.target.closest('[data-add-row]');
       if (addBtn) { startInline(addBtn.getAttribute('data-add-row')); return; }
-      const body = e.target.closest('.day-body, .memo-body');
+      const body = e.target.closest('.day-body');
       if (body && body.getAttribute('data-add')) startInline(body.getAttribute('data-add'));
     }
     el.week.addEventListener('click', boardClick);
-    el.memo.addEventListener('click', boardClick);
 
     /* 키보드로 할 일 열기 */
     function boardKey(e) {
@@ -1054,7 +1022,6 @@
       openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur') || '');
     }
     el.week.addEventListener('keydown', boardKey);
-    el.memo.addEventListener('keydown', boardKey);
 
     /* 요일 스트립 */
     el.weekStrip.addEventListener('click', e => {
@@ -1066,21 +1033,19 @@
       b.classList.add('is-active');
     });
 
-    /* 월간: 날짜 누르기 */
+    /* 월간: 날짜 누르기 → 메모 자리에 그날 일정 */
     el.monthGrid.addEventListener('click', e => {
       const cell = e.target.closest('[data-month-day]');
       if (!cell) return;
-      openDaySheet(cell.getAttribute('data-month-day'));
+      selectDay(cell.getAttribute('data-month-day'));
     });
 
-    /* 날짜 패널 */
-    el.daySheetClose.addEventListener('click', closeDaySheet);
-    el.dayBackdrop.addEventListener('click', closeDaySheet);
-    el.dayAddBtn.addEventListener('click', addFromDaySheet);
-    el.dayAddInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); addFromDaySheet(); }
+    /* 인라인 날짜 패널 */
+    el.dayPanelAddBtn.addEventListener('click', addFromDayPanel);
+    el.dayPanelAddInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addFromDayPanel(); }
     });
-    el.daySheetList.addEventListener('click', e => {
+    el.dayPanelList.addEventListener('click', e => {
       const checkBtn = e.target.closest('.task-check');
       const row = e.target.closest('.task');
       if (!row) return;
@@ -1088,16 +1053,21 @@
         S.toggleOn(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
         return;
       }
-      const id = row.getAttribute('data-task-id');
-      const occ = row.getAttribute('data-occur');
-      closeDaySheet();
-      setTimeout(() => openSheet(id, occ), 120);
+      openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
     });
-    el.dayGotoWeek.addEventListener('click', () => {
+    el.dayPanelList.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const row = e.target.closest && e.target.closest('.task');
+      if (!row) return;
+      if (e.target.closest('.task-check')) return;
+      e.preventDefault();
+      openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
+    });
+    el.dayPanelGotoWeek.addEventListener('click', () => {
       const iso = view.dayIso;
       if (!iso) return;
-      closeDaySheet();
       view.anchor = U.startOfWeek(iso, S.get().settings.weekStart);
+      view.dayIso = null;
       setMode('week');
       setTimeout(() => {
         const target = document.querySelector('.day[data-day="' + iso + '"]');
@@ -1187,48 +1157,6 @@
       updateSheetMeta();
     });
 
-    el.addCheck.addEventListener('click', () => {
-      if (!view.sheetId) return;
-      const list = currentChecklist();
-      list.push({ id: U.uid('c'), text: '', done: false });
-      S.updateTask(view.sheetId, { checklist: list });
-      const t = S.findTask(view.sheetId);
-      renderChecks(t);
-      const inputs = el.sheetChecks.querySelectorAll('[data-check-text]');
-      if (inputs.length) inputs[inputs.length - 1].focus();
-    });
-
-    el.sheetChecks.addEventListener('click', e => {
-      if (!view.sheetId) return;
-      const del = e.target.closest('[data-check-del]');
-      if (del) {
-        const id = del.getAttribute('data-check-del');
-        S.updateTask(view.sheetId, { checklist: currentChecklist().filter(c => c.id !== id) });
-        renderChecks(S.findTask(view.sheetId));
-        return;
-      }
-      const toggle = e.target.closest('[data-check-toggle]');
-      if (toggle) {
-        const id = toggle.getAttribute('data-check-toggle');
-        const list = currentChecklist().map(c => c.id === id ? { id: c.id, text: c.text, done: !c.done } : c);
-        S.updateTask(view.sheetId, { checklist: list });
-        renderChecks(S.findTask(view.sheetId));
-      }
-    });
-
-    let checkTimer = null;
-    el.sheetChecks.addEventListener('input', e => {
-      if (!e.target.matches('[data-check-text]') || !view.sheetId) return;
-      const id = e.target.getAttribute('data-check-text');
-      const text = e.target.value;
-      clearTimeout(checkTimer);
-      checkTimer = setTimeout(() => {
-        if (!view.sheetId) return;
-        const list = currentChecklist().map(c => c.id === id ? { id: c.id, text: text, done: c.done } : c);
-        S.updateTask(view.sheetId, { checklist: list });
-      }, 300);
-    });
-
     el.quickMoves.addEventListener('click', e => {
       const btn = e.target.closest('[data-move]');
       if (!btn || !view.sheetId) return;
@@ -1238,7 +1166,6 @@
       const kind = btn.getAttribute('data-move');
       if (kind === 'tomorrow') moveSheetTask({ date: U.addDaysISO(base, 1) }, '내일로 옮겼어요');
       else if (kind === 'nextweek') moveSheetTask({ date: U.addDaysISO(base, 7) }, '다음 주로 옮겼어요');
-      else if (kind === 'someday') moveSheetTask({ someday: 'memo' }, '메모로 옮겼어요');
     });
 
     el.quickDate.addEventListener('change', () => {
@@ -1247,6 +1174,13 @@
       if (!d) return;
       moveSheetTask({ date: d }, formatDate(d) + '로 옮겼어요');
     });
+
+    /* 루틴 회차 이동 질문 */
+    el.moveClose.addEventListener('click', closeMovePrompt);
+    el.moveCancel.addEventListener('click', closeMovePrompt);
+    el.moveBackdrop.addEventListener('click', closeMovePrompt);
+    el.moveException.addEventListener('click', () => applyMovePrompt('exception'));
+    el.moveSeries.addEventListener('click', () => applyMovePrompt('series'));
 
     el.sheetDelete.addEventListener('click', () => {
       if (!view.sheetId) return;
@@ -1307,8 +1241,8 @@
     /* ESC */
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
+      if (view.movePrompt) { closeMovePrompt(); return; }
       if (view.sheetId) { closeSheet(); return; }
-      if (view.dayIso) { closeDaySheet(); return; }
       if (view.settingsOpen) { closeSettings(); return; }
       if (view.inline) { view.inline = null; render(); }
     });
@@ -1345,6 +1279,7 @@
   function setMode(mode) {
     if (mode !== 'week' && mode !== 'month') return;
     view.mode = mode;
+    if (mode === 'month' && !view.dayIso) view.dayIso = U.todayISO();
     if (mode === 'month') {
       const today = U.todayISO();
       const weekEnd = U.addDaysISO(view.anchor, 6);
@@ -1358,14 +1293,76 @@
     const id = view.sheetId;
     if (!id) return;
     const from = S.findTask(id);
-    const prev = from ? { date: from.date, someday: from.someday } : null;
+    if (!from) return;
+
+    // 루틴은 이 날만 / 전체 중에 고르게 합니다
+    if (from.routine && from.date) {
+      const occ = view.sheetOcc || from.date;
+      if (place.date && place.date === occ) return;
+      openMovePrompt(id, occ, place, true);
+      return;
+    }
+
+    const prev = { date: from.date };
     S.moveTask(id, place);
     el.quickDate.value = place.date || '';
     updateSheetMeta();
     toast(message, '실행취소', () => {
-      if (prev) S.moveTask(id, prev.date ? { date: prev.date } : { someday: 'memo' });
+      if (prev.date) S.moveTask(id, { date: prev.date });
       updateSheetMeta();
     });
+  }
+
+  /* ═══════════════ 루틴 회차 이동 질문 ═══════════════ */
+
+  function seriesTargetText(t, fromIso, toIso) {
+    const offset = U.diffDays(fromIso, toIso);
+    const d = U.parseISO(U.addDaysISO(t.date, offset));
+    if (t.routine === 'weekly') return '매주 ' + DAY_NAMES[d.getDay()] + '요일로 모두 옮겨요';
+    return '매달 ' + d.getDate() + '일로 모두 옮겨요';
+  }
+
+  function openMovePrompt(id, fromIso, place, fromSheet) {
+    const t = S.findTask(id);
+    if (!t || !t.routine || !fromIso) return;
+    if (place.date && place.date === fromIso) return;
+    view.movePrompt = { id: id, fromIso: fromIso, place: place, fromSheet: !!fromSheet };
+    const toText = place.date ? formatDate(place.date) : '메모';
+    el.moveContext.textContent = formatDate(fromIso) + '  →  ' + toText;
+    el.moveDesc.textContent = routineText(t) + ' 루틴';
+    el.moveMeta.textContent = '옮길 방법을 골라주세요';
+    el.moveExceptionSub.textContent = '이 날 회차만 옮기고 ' + formatDate(fromIso) + '는 비워둬요';
+    if (place.date) {
+      el.moveSeries.hidden = false;
+      el.moveSeriesSub.textContent = seriesTargetText(t, fromIso, place.date);
+    } else {
+      el.moveSeries.hidden = true;
+    }
+    showModal(el.moveSheet, el.moveBackdrop);
+  }
+
+  function closeMovePrompt() {
+    view.movePrompt = null;
+    hideModal(el.moveSheet, el.moveBackdrop);
+  }
+
+  function applyMovePrompt(mode) {
+    const p = view.movePrompt;
+    if (!p) return;
+    const result = S.moveRoutineOccurrence(p.id, p.fromIso, p.place, mode);
+    const fromSheet = p.fromSheet;
+    closeMovePrompt();
+    if (!result) return;
+    if (fromSheet && view.sheetId === p.id) {
+      flushSheet();
+      closeSheet(true);
+    }
+    const where = p.place.date ? formatDate(p.place.date) : '메모';
+    toast(
+      mode === 'series' ? '루틴 전체를 ' + where + '로 옮겼어요' : where + '로 이 날만 옮겼어요',
+      '실행취소',
+      function () { S.undoRoutineMove(p.id, result); }
+    );
   }
 
   function armButton(btn, armedText) {
@@ -1397,6 +1394,7 @@
       const q = new URLSearchParams(location.search).get('view');
       if (q === 'month') view.mode = 'month';
       else if (q === 'week') view.mode = 'week';
+      if (view.mode === 'month') view.dayIso = U.todayISO();
     } catch (e) { /* 무시 */ }
     view.anchor = U.startOfWeek(U.todayISO(), S.get().settings.weekStart);
     view.monthAnchor = U.startOfMonth(U.todayISO());
@@ -1411,7 +1409,7 @@
       openSheet: openSheet,
       startInline: startInline,
       setMode: setMode,
-      openDaySheet: openDaySheet,
+      selectDay: selectDay,
       dayList: dayList,
       monthCells: monthCells,
     };

@@ -71,20 +71,26 @@
     <section class="month" id="month" hidden aria-label="월간 플래너">
       <div class="month-weekdays" id="monthWeekdays"></div>
       <div class="month-grid" id="monthGrid"></div>
-      <p class="month-hint" id="monthHint">날짜를 누르면 그날 일정을 확인하고 바로 추가할 수 있어요</p>
     </section>
+    <p class="month-hint" id="monthHint">날짜를 누르면 아래에 그날 일정이 펼쳐져요</p>
 
-    <section class="memo-wrap" id="memoWrap" aria-label="메모">
-      <div class="memo-head">
-        <h2 class="memo-title">
-          <svg class="memo-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11.2 2.3l2.5 2.5-8.1 8.1-3.2.7.7-3.2z"/><path d="M9.6 3.9l2.5 2.5"/>
-          </svg>
-          메모
-        </h2>
-        <span class="memo-sub">날짜 없이 적어두는 생각 · 버킷리스트</span>
+    <section class="day-inline" id="dayPanel" aria-label="선택한 날짜의 일정" hidden>
+      <div class="day-inline-head">
+        <div class="day-inline-heading">
+          <h2 class="day-inline-title" id="dayPanelTitle">12월 1일 (화)</h2>
+          <span class="day-inline-sub" id="dayPanelSub"></span>
+        </div>
       </div>
-      <div class="memo-panel" id="memo"></div>
+      <ul class="tasks day-inline-list" id="dayPanelList"></ul>
+      <div class="day-add">
+        <input class="field-input" id="dayPanelAddInput" type="text" placeholder="이 날 할 일 적고 Enter" maxlength="120" autocomplete="off" />
+        <button class="ghost-btn" id="dayPanelAddBtn" type="button">추가</button>
+      </div>
+      <p class="day-add-hint" id="dayPanelHint"></p>
+      <div class="day-inline-foot">
+        <span class="sheet-meta" id="dayPanelMeta"></span>
+        <button class="ghost-btn" id="dayPanelGotoWeek" type="button">이 주 주간으로 보기</button>
+      </div>
     </section>
 
     <p class="hint">
@@ -143,14 +149,6 @@
     </div>
 
     <div class="field field-col">
-      <div class="field-label-row">
-        <span class="field-label">체크리스트</span>
-        <button class="text-btn" id="addCheck" type="button">＋ 항목</button>
-      </div>
-      <div class="checklist" id="sheetChecks"></div>
-    </div>
-
-    <div class="field field-col">
       <span class="field-label">옮기기</span>
       <div class="quick-moves" id="quickMoves">
         <button class="quick-btn" data-move="tomorrow" type="button">내일로</button>
@@ -159,7 +157,6 @@
           <span>날짜</span>
           <input id="quickDate" type="date" aria-label="날짜로 옮기기" />
         </label>
-        <button class="quick-btn" data-move="someday" type="button">메모로</button>
       </div>
       <p class="quick-hint" id="quickHint"></p>
     </div>
@@ -171,28 +168,31 @@
   </div>
 </section>
 
-<!-- 날짜 패널 (월간 뷰에서 날짜를 눌렀을 때) -->
-<div class="backdrop" id="dayBackdrop" hidden></div>
-<section class="sheet sheet-day" id="daySheet" role="dialog" aria-modal="true" aria-labelledby="daySheetTitle" hidden>
+<!-- 루틴 회차 이동 선택 -->
+<div class="backdrop" id="moveBackdrop" hidden></div>
+<section class="sheet sheet-move" id="moveSheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle" hidden>
   <div class="sheet-grab" aria-hidden="true"></div>
   <div class="sheet-top">
-    <div class="day-sheet-head">
-      <h2 class="sheet-title-static" id="daySheetTitle">12월 1일 (화)</h2>
-      <span class="day-sheet-sub" id="daySheetSub"></span>
-    </div>
-    <button class="icon-btn sheet-close" id="daySheetClose" type="button" aria-label="닫기">×</button>
+    <h2 class="sheet-title-static" id="moveTitle">루틴을 어떻게 옮길까요?</h2>
+    <button class="icon-btn sheet-close" id="moveClose" type="button" aria-label="닫기">×</button>
   </div>
   <div class="sheet-body">
-    <ul class="day-sheet-list" id="daySheetList"></ul>
-    <div class="day-add">
-      <input class="field-input" id="dayAddInput" type="text" placeholder="이 날 할 일 적고 Enter" maxlength="120" autocomplete="off" />
-      <button class="ghost-btn" id="dayAddBtn" type="button">추가</button>
+    <p class="move-context" id="moveContext">12월 1일 (화) → 12월 2일 (수)</p>
+    <p class="move-desc" id="moveDesc"></p>
+    <div class="move-options">
+      <button class="move-opt" id="moveException" type="button">
+        <span class="move-opt-title">이 날만 예외로 옮기기</span>
+        <span class="move-opt-sub" id="moveExceptionSub"></span>
+      </button>
+      <button class="move-opt" id="moveSeries" type="button">
+        <span class="move-opt-title">모든 루틴 옮기기</span>
+        <span class="move-opt-sub" id="moveSeriesSub"></span>
+      </button>
     </div>
-    <p class="day-add-hint" id="dayAddHint"></p>
   </div>
   <div class="sheet-foot">
-    <span class="sheet-meta" id="daySheetMeta"></span>
-    <button class="ghost-btn" id="dayGotoWeek" type="button">이 주 주간으로 보기</button>
+    <span class="sheet-meta" id="moveMeta">루틴은 그대로 두고 이 날만 옮겨요</span>
+    <button class="ghost-btn" id="moveCancel" type="button">취소</button>
   </div>
 </section>
 
