@@ -502,7 +502,50 @@
 
   /* ═══════════════ 모달 공통 ═══════════════ */
 
+  /* 모달이 열린 동안 뒤 화면은 완전히 잠급니다.
+   * body 를 position:fixed 로 고정하고 스크롤 위치를 저장했다가 닫힐 때 되돌립니다.
+   * (모바일 Chrome 에서 시트 뒤 주간/월간이 드래그·스크롤되던 문제) */
+  let modalOpenCount = 0;
+  let modalLockY = 0;
+  let modalLockPad = 0;
+  let modalUnlockTimer = 0;
+
+  function lockPageScroll() {
+    modalOpenCount += 1;
+    clearTimeout(modalUnlockTimer);
+    if (modalOpenCount > 1) return;
+    modalLockY = window.scrollY || window.pageYOffset || 0;
+    modalLockPad = Math.max(0, (window.innerWidth || 0) - document.documentElement.clientWidth);
+    document.documentElement.classList.add('modal-open');
+    document.body.classList.add('modal-open');
+    document.body.style.top = (-modalLockY) + 'px';
+    if (modalLockPad) document.body.style.paddingRight = modalLockPad + 'px';
+  }
+
+  function unlockPageScroll(delay) {
+    modalOpenCount = Math.max(0, modalOpenCount - 1);
+    if (modalOpenCount) return;
+    clearTimeout(modalUnlockTimer);
+    modalUnlockTimer = setTimeout(() => {
+      if (modalOpenCount) return;
+      document.documentElement.classList.remove('modal-open');
+      document.body.classList.remove('modal-open');
+      document.body.style.top = '';
+      document.body.style.paddingRight = '';
+      window.scrollTo(0, modalLockY);
+    }, delay || 0);
+  }
+
+  /** 백드롭 위에서는 손가락을 밀어도 뒤 화면이 움직이지 않게 합니다. */
+  function blockBackdropScroll(backdrop) {
+    if (!backdrop) return;
+    const stop = e => { if (e.cancelable) e.preventDefault(); };
+    backdrop.addEventListener('touchmove', stop, { passive: false });
+    backdrop.addEventListener('wheel', stop, { passive: false });
+  }
+
   function showModal(panel, backdrop) {
+    lockPageScroll();
     backdrop.hidden = false;
     panel.hidden = false;
     requestAnimationFrame(() => {
@@ -514,6 +557,7 @@
   function hideModal(panel, backdrop) {
     panel.classList.remove('is-open');
     backdrop.classList.remove('is-open');
+    unlockPageScroll(190);
     setTimeout(() => {
       if (!panel.classList.contains('is-open')) { panel.hidden = true; backdrop.hidden = true; }
     }, 190);
@@ -1191,6 +1235,7 @@
     });
 
     /* 시트 */
+    [el.sheetBackdrop, el.moveBackdrop, el.settingsBackdrop].forEach(blockBackdropScroll);
     on(el.sheetClose, 'click', () => closeSheet());
     on(el.sheetBackdrop, 'click', () => closeSheet());
     on(el.sheetTitle, 'input', scheduleSheetSave);
