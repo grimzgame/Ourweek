@@ -342,8 +342,15 @@ input, textarea { font-family: inherit; color: inherit; }
   border-bottom: 1.5px solid var(--line-bold);
   margin-bottom: 0;
 }
-.day-count {
+/* 요일 헤더 오른쪽 묶음: 개수가 있든 없든 + 버튼이 맨 오른쪽 끝에 고정됩니다 */
+.day-head-end {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.day-count {
   font-size: 9.5px;
   font-weight: 500;
   color: var(--ink-4);

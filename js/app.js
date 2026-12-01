@@ -339,12 +339,15 @@
       if (iso === today) classes.push('is-today');
       if (dow === 0 || dow === 6) classes.push('is-weekend');
       const count = shown.length ? '<span class="day-count">' + shown.length + '</span>' : '';
+      /* 개수 유무와 상관없이 + 버튼이 요일 헤더 맨 오른쪽에 붙도록 오른쪽 묶음으로 감쌉니다 */
       return '<article class="' + classes.join(' ') + '" data-day="' + iso + '" data-drop-day="' + iso + '">' +
         '<header class="day-head">' +
           '<span class="day-name">' + DAY_EN[dow] + '</span>' +
-          '<span class="day-num">' + d.getDate() + '</span>' + count +
-          '<button class="day-add-btn" type="button" data-add-day="' + iso + '" aria-label="' +
-            formatDate(iso) + '에 할 일 추가" title="할 일 추가">+</button>' +
+          '<span class="day-num">' + d.getDate() + '</span>' +
+          '<span class="day-head-end">' + count +
+            '<button class="day-add-btn" type="button" data-add-day="' + iso + '" aria-label="' +
+              formatDate(iso) + '에 할 일 추가" title="할 일 추가">+</button>' +
+          '</span>' +
         '</header>' +
         bodyHTML('day:' + iso, all, iso, '할 일 적고 Enter') +
         '</article>';
