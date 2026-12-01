@@ -152,7 +152,7 @@
     'viewTabs', 'syncBtn', 'syncDot', 'syncText', 'settingsBtn', 'demoBanner', 'bannerSetup', 'bannerClose',
     'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint',
     'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo',
-    'sheetRoutine', 'routineBox', 'routineFreq', 'routineHint', 'colorHint',
+    'sheetWeekly', 'sheetMonthly', 'routineChecks', 'colorHint',
     'quickMoves', 'quickDate', 'quickHint', 'sheetMeta', 'sheetDelete', 'sheetSave', 'sheetMoveField',
     'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList', 'dayPhoto',
     'dayPanelHint', 'dayPanelMeta', 'dayPanelGotoWeek',
@@ -607,8 +607,7 @@
       b.classList.toggle('is-active', b.getAttribute('data-who') === t.who);
     });
     el.quickDate.value = t.date || '';
-    el.sheetRoutine.checked = !!t.routine;
-    renderRoutineBox(t);
+    renderRoutineChecks(t);
     updateSheetMeta();
     updateQuickHint(t);
     showModal(el.sheet, el.sheetBackdrop);
@@ -625,7 +624,6 @@
     el.sheetTitle.value = '';
     el.sheetTime.value = '';
     el.sheetMemo.value = '';
-    el.sheetRoutine.checked = false;
     el.quickDate.value = '';
     Array.prototype.forEach.call(el.sheetWho.querySelectorAll('button'), b => {
       b.classList.toggle('is-active', b.getAttribute('data-who') === who);
@@ -633,7 +631,7 @@
     el.sheetDelete.hidden = true;
     el.sheetSave.hidden = false;
     el.sheetMoveField.hidden = true;
-    renderRoutineBox({ routine: null, who: who, date: iso });
+    renderRoutineChecks({ routine: null, who: who, date: iso });
     updateSheetMeta();
     showModal(el.sheet, el.sheetBackdrop);
     setTimeout(() => {
@@ -652,7 +650,7 @@
     }
     const activeWho = el.sheetWho.querySelector('button.is-active');
     const who = activeWho ? activeWho.getAttribute('data-who') : 'both';
-    const routine = el.sheetRoutine.checked ? (view.sheetNew.routine || 'weekly') : null;
+    const routine = el.sheetWeekly.checked ? 'weekly' : (el.sheetMonthly.checked ? 'monthly' : null);
     const t = S.addTask({
       title: title,
       time: el.sheetTime.value.trim(),
@@ -667,21 +665,42 @@
     toast(formatDate(date) + '에 추가했어요', '취소', function () { S.deleteTask(t.id); });
   }
 
-  function renderRoutineBox(t) {
-    const on = !!(t && t.routine);
-    el.routineBox.hidden = !on;
-    el.sheetWho.setAttribute('data-routine', on ? 'routine' : 'normal');
-    if (on) {
-      Array.prototype.forEach.call(el.routineFreq.querySelectorAll('[data-freq]'), b => {
-        const active = b.getAttribute('data-freq') === t.routine;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
-      el.routineHint.textContent = t.date
-        ? routineText(t) + ' · ' + formatDate(t.date) + '부터 반복해요'
-        : ROUTINE_LABEL[t.routine] + ' 반복해요';
-    }
+  /** 매주·매달 체크 상태와 색 힌트를 현재 일정에 맞춥니다. */
+  function renderRoutineChecks(t) {
+    const freq = (t && t.routine) || '';
+    el.sheetWeekly.checked = freq === 'weekly';
+    el.sheetMonthly.checked = freq === 'monthly';
+    el.routineChecks.setAttribute('data-who', (t && t.who) || 'both');
+    el.sheetWho.setAttribute('data-routine', freq ? 'routine' : 'normal');
     renderColorHint(t);
+  }
+
+  /** 매주·매달 체크 → 루틴 주기 적용 (null 이면 일반 일정으로) */
+  function applyRoutineChoice(freq) {
+    if (view.sheetNew) {
+      view.sheetNew.routine = freq;
+      renderRoutineChecks({ routine: freq, who: view.sheetNew.who, date: view.sheetNew.date });
+      return;
+    }
+    if (!view.sheetId) return;
+    const t = S.findTask(view.sheetId);
+    if (!t) return;
+    if (!freq) {
+      S.updateTask(view.sheetId, { routine: null });
+      renderRoutineChecks(S.findTask(view.sheetId));
+      updateSheetMeta();
+      return;
+    }
+    const was = t.routine || null;
+    const patch = { routine: freq };
+    if (!t.date) patch.date = U.todayISO();   // 메모에 있던 항목이면 오늘부터 루틴
+    S.updateTask(view.sheetId, patch);
+    const now = S.findTask(view.sheetId);
+    view.sheetOcc = now.date;
+    el.quickDate.value = now.date || '';
+    renderRoutineChecks(now);
+    updateSheetMeta();
+    if (was !== freq) toast(ROUTINE_LABEL[freq] + ' 반복으로 바꿨어요');
   }
 
   function renderColorHint(t) {
@@ -689,7 +708,7 @@
     const who = t.who || 'both';
     const routine = !!t.routine;
     el.colorHint.innerHTML = '<span class="swatch swatch-bar" data-who="' + who + '" data-routine="' + (routine ? 'routine' : 'normal') + '"></span>' +
-      '<span class="color-hint-text">' + whoRoutineLabel(t) + (routine ? ' · ' + (ROUTINE_LABEL[t.routine] || '') + ' 반복' : '') + '</span>';
+      '<span class="color-hint-text">' + (PERSON_LABEL[who] || '같이') + '</span>';
   }
 
   function closeSheet(skipSave) {
@@ -1523,60 +1542,25 @@
       Array.prototype.forEach.call(el.sheetWho.querySelectorAll('button'), x => x.classList.toggle('is-active', x === b));
       if (view.sheetNew) {
         view.sheetNew.who = who;
-        renderColorHint({ who: who, routine: view.sheetNew.routine, date: view.sheetNew.date });
+        renderRoutineChecks({ who: who, routine: view.sheetNew.routine, date: view.sheetNew.date });
         return;
       }
       if (!view.sheetId) return;
       S.updateTask(view.sheetId, { who: who });
-      renderColorHint(S.findTask(view.sheetId));
+      renderRoutineChecks(S.findTask(view.sheetId));
     });
 
-    /* 루틴 */
-    on(el.sheetRoutine, 'change', () => {
-      if (view.sheetNew) {
-        view.sheetNew.routine = el.sheetRoutine.checked ? 'weekly' : null;
-        renderRoutineBox({ routine: view.sheetNew.routine, who: view.sheetNew.who, date: view.sheetNew.date });
-        if (el.sheetRoutine.checked) {
-          try { el.routineFreq.querySelector('[data-freq="weekly"]').focus({ preventScroll: true }); } catch (e) {}
+    /* 루틴 — 시간 옆 매주 / 매달 체크 (서로 배타적, 다시 누르면 해제) */
+    [el.sheetWeekly, el.sheetMonthly].forEach(box => {
+      on(box, 'change', () => {
+        if (box.checked) {
+          if (box === el.sheetWeekly) el.sheetMonthly.checked = false;
+          else el.sheetWeekly.checked = false;
+          applyRoutineChoice(box === el.sheetWeekly ? 'weekly' : 'monthly');
+        } else {
+          applyRoutineChoice(null);
         }
-        return;
-      }
-      if (!view.sheetId) return;
-      const t = S.findTask(view.sheetId);
-      if (!t) return;
-      if (el.sheetRoutine.checked) {
-        const patch = { routine: 'weekly' };
-        if (!t.date) patch.date = U.todayISO();   // 메모에 있던 항목이면 오늘부터 루틴
-        S.updateTask(view.sheetId, patch);
-        const now = S.findTask(view.sheetId);
-        view.sheetOcc = now.date;
-        el.quickDate.value = now.date || '';
-        renderRoutineBox(now);
-        updateSheetMeta();
-        try { el.routineFreq.querySelector('[data-freq="weekly"]').focus({ preventScroll: true }); } catch (e) {}
-        toast('매주 반복으로 바꿨어요 · 매달로 바꿀 수 있어요');
-      } else {
-        S.updateTask(view.sheetId, { routine: null });
-        const now = S.findTask(view.sheetId);
-        renderRoutineBox(now);
-        updateSheetMeta();
-      }
-    });
-
-    on(el.routineFreq, 'click', e => {
-      const b = e.target.closest('[data-freq]');
-      if (!b) return;
-      if (view.sheetNew) {
-        view.sheetNew.routine = b.getAttribute('data-freq');
-        renderRoutineBox({ routine: view.sheetNew.routine, who: view.sheetNew.who, date: view.sheetNew.date });
-        return;
-      }
-      if (!view.sheetId) return;
-      const freq = b.getAttribute('data-freq');
-      S.updateTask(view.sheetId, { routine: freq });
-      const t = S.findTask(view.sheetId);
-      renderRoutineBox(t);
-      updateSheetMeta();
+      });
     });
 
     on(el.quickDate, 'change', () => {

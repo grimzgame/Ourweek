@@ -615,14 +615,15 @@ input, textarea { font-family: inherit; color: inherit; }
 .task-cadence {
   flex: none;
   font-size: 8.5px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 12px;
   color: var(--accent);
   background: var(--tint);
   border: 1px solid var(--edge);
-  border-radius: 0;
-  padding: 0 2px;
+  /* 매주·매달 배지도 일정 필과 같은 둥근 알약 */
+  border-radius: 999px;
+  padding: 0 5px;
   margin-top: 1px;
   font-variant-numeric: tabular-nums;
 }
@@ -933,7 +934,6 @@ html.modal-open body {
 }
 .sheet.is-open { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
-.sheet-grab { display: none; }
 
 .sheet-top {
   display: flex;
@@ -1046,12 +1046,22 @@ html.modal-open body {
 
 .seg-routine button.is-active { background: var(--ink); color: #fff; box-shadow: none; }
 
-/* 시간 옆 루틴 체크 */
+/* 시간 옆 매주 · 매달 체크 (주간 보드 일정 체크와 같은 동그라미) */
 .field-time { gap: 10px; }
+.routine-checks {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  /* 선택되면 지금 담당자의 루틴 색(파스텔)으로 칠합니다 */
+  --check-bg: #E5E7EB;
+  --check-line: #9CA3AF;
+  --check-ink: var(--ink);
+}
+.routine-checks[data-who="kevin"]   { --check-bg: #ECFCCB; --check-line: #BEF264; --check-ink: #4D7C0F; }
+.routine-checks[data-who="heechan"] { --check-bg: #CFFAFE; --check-line: #67E8F9; --check-ink: #0E7490; }
+.routine-checks[data-who="both"]    { --check-bg: #FEE2E2; --check-line: #FCA5A5; --check-ink: #B91C1C; }
 .routine-check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
   cursor: pointer;
   padding: 2px 0;
@@ -1063,45 +1073,56 @@ html.modal-open body {
   pointer-events: none;
 }
 .routine-check-box {
-  width: 16px; height: 16px;
+  width: 15px; height: 15px;
   flex: none;
-  border: 1.5px solid var(--line-bold);
-  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface);
   position: relative;
   transition: background .14s ease, border-color .14s ease;
 }
+/* 체크 표시 — 색만 바뀌도록 mask 로 얹음 */
 .routine-check-box::after {
   content: '';
   position: absolute;
-  left: 4.5px; top: 1.5px;
-  width: 4px; height: 8px;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg) scale(0);
-  transition: transform .12s ease;
+  inset: 0;
+  background: var(--check-ink);
+  -webkit-mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.1l2.3 2.4 4.7-4.9' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  mask: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.1l2.3 2.4 4.7-4.9' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  opacity: 0;
+  transform: scale(.55);
+  transition: opacity .14s ease, transform .16s ease;
 }
-.routine-check input:checked + .routine-check-box { background: var(--ink); border-color: var(--ink); }
-.routine-check input:checked + .routine-check-box::after { transform: rotate(45deg) scale(1); }
+.routine-check input:checked + .routine-check-box { background: var(--check-bg); border-color: var(--check-line); }
+.routine-check input:checked + .routine-check-box::after { opacity: 1; transform: scale(1); }
 .routine-check input:focus-visible + .routine-check-box { box-shadow: 0 0 0 3px rgba(17,24,39,.12); }
 .routine-check-text { font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.routine-check input:checked ~ .routine-check-text { color: var(--ink); }
+.routine-check input:checked ~ .routine-check-text { color: var(--check-ink); }
 
-/* 루틴 옵션 (체크했을 때만) */
-.routine-box { padding: 9px 0 12px; gap: 8px; align-items: flex-start; }
-.routine-ask { margin: 0; font-size: 11.5px; font-weight: 650; color: var(--ink-2); }
-.routine-box .seg button { padding: 5px 16px; }
-.routine-hint { margin: 0; font-size: 11px; color: var(--ink-3); }
+/* (루틴은 시간 옆 매주·매달 체크로 바로 고릅니다) */
 
 .color-hint {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
   font-size: 11px;
   color: var(--ink-3);
+  min-width: 0;
 }
-.field-who-row { align-items: flex-start; }
-.who-stack { display: flex; flex-direction: column; gap: 7px; }
+.color-hint-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 누구 — 라벨 + 인물 버튼 + 오른쪽 색 표시를 한 줄에 */
+.field-who { gap: 8px; align-items: center; }
+.field-who .field-label { width: auto; }
+.who-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 auto;
+}
 .swatch {
   width: 12px; height: 12px;
   border-radius: 0;
@@ -1637,13 +1658,6 @@ html.modal-open body {
     padding-bottom: env(safe-area-inset-bottom);
   }
   .sheet.is-open { transform: translateY(0) scale(1); }
-  .sheet-grab {
-    display: block;
-    width: 46px; height: 3px;
-    background: var(--line-bold);
-    border-radius: 0;
-    margin: 8px auto 0;
-  }
   .sheet-top { padding: 8px 16px 8px; }
   .sheet-body { padding: 2px 16px 14px; min-height: 0; }
   .sheet-foot { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); }
@@ -1671,6 +1685,10 @@ html.modal-open body {
   .pill { font-size: 11px; padding: 5px 4px; }
   .dday-label { display: none; }
   .viewtabs button { padding: 5px 9px; font-size: 11.5px; }
+  /* 시트: 누구 라벨 + 인물 버튼 + 색 표시를 좁은 화면에서도 한 줄에 */
+  .field-who { gap: 6px; }
+  .seg-who button { padding: 5px 9px; }
+  .who-row { gap: 6px; }
 }
 
 @media (min-width: 1200px) {
