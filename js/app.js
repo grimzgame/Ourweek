@@ -7,6 +7,9 @@
   const U = S.util;
 
   const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+  // 주간 보드 요일은 영어로 (Monday 30)
+  const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DAY_EN_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   const PERSON_LABEL = { kevin: '병천', heechan: '희찬', both: '같이' };
   const ROUTINE_LABEL = { weekly: '매주', monthly: '매달' };
   const MEMO_ICON = '<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 1.7l2 2-6 6-2.6.6.6-2.6z"/></svg>';
@@ -27,6 +30,13 @@
   };
 
   const el = {};
+  const BUILD = '4';
+  const SHELL_META = 'meta[name="app-build"]';
+
+  /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
+  function on(node, type, fn, opts) {
+    if (node && typeof node.addEventListener === 'function') node.addEventListener(type, fn, opts);
+  }
   let sheetSaveTimer = null;
   let titleTimer = null;
   let toastTimer = null;
@@ -49,8 +59,38 @@
     return S.tasksOn(iso);
   }
 
+  /* ── 함께한 날 기념일 (D+100, D+200 … / 1주년, 2주년 …) ──
+   * 저장하지 않고 그릴 때마다 디데이 설정에서 계산합니다.
+   * 설정에서 날짜·이름을 바꾸면 바로 반영됩니다. */
+  function anniversaryTasks(iso) {
+    const data = S.get();
+    const dday = (data && data.settings && data.settings.dday) || {};
+    if (!dday.date || !U.isISO(dday.date) || !iso) return [];
+    const name = String(dday.label || '').trim() || '함께한 날';
+    const start = U.parseISO(dday.date);
+    const day = U.parseISO(iso);
+    const diff = U.diffDays(dday.date, iso);
+    const out = [];
+    if (diff > 0 && diff % 100 === 0) {
+      const key = 'D+' + diff;
+      out.push({ id: 'anniv-d' + diff, virtual: true, badge: '기념일', mark: key, title: '[' + key + '] ' + name, who: 'both' });
+    }
+    const years = day.getFullYear() - start.getFullYear();
+    if (years > 0 && day.getMonth() === start.getMonth() && day.getDate() === start.getDate()) {
+      const key = years + '주년';
+      out.push({ id: 'anniv-y' + years, virtual: true, badge: '기념일', mark: key, title: '[' + key + '] ' + name, who: 'both' });
+    }
+    return out;
+  }
+
+  /** 그 날 화면에 보일 목록 = 자동 기념일 + 저장된 할 일 */
+  function withAnniversaries(iso) {
+    return anniversaryTasks(iso).concat(dayList(iso));
+  }
+
   function isVisible(t, iso) {
     const data = S.get();
+    if (t.virtual) return view.filter === 'all' || view.filter === 'both';
     if (data.settings.hideDone && S.isDoneOn(t, iso)) return false;
     if (view.filter === 'all') return true;
     return t.who === view.filter || t.who === 'both';
@@ -83,7 +123,7 @@
     'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo',
     'sheetRoutine', 'routineBox', 'routineFreq', 'routineHint', 'colorHint',
     'quickMoves', 'quickDate', 'quickHint', 'sheetMeta', 'sheetDelete',
-    'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList', 'dayPanelAddInput', 'dayPanelAddBtn',
+    'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList', 'dayPanelAdd',
     'dayPanelHint', 'dayPanelMeta', 'dayPanelGotoWeek',
     'moveBackdrop', 'moveSheet', 'moveTitle', 'moveContext', 'moveDesc', 'moveException', 'moveExceptionSub',
     'moveSeries', 'moveSeriesSub', 'moveMeta', 'moveClose', 'moveCancel',
@@ -101,6 +141,17 @@
   /* ═══════════════ 렌더 ═══════════════ */
 
   function render() {
+    try {
+      renderInner();
+    } catch (err) {
+      // 여기서 예외가 나도 흰 화면으로 두지 않습니다.
+      console.error('[planner] 화면을 그리지 못했어요', err);
+      showFallbackNotice();
+    }
+  }
+
+  function renderInner() {
+    if (!el.week || !el.viewTabs || !el.filters) { showFallbackNotice(); return; }
     const data = S.get();
     if (!data) return;
     if (!view.anchor) view.anchor = U.startOfWeek(U.todayISO(), data.settings.weekStart);
@@ -233,6 +284,13 @@
   /* ── 할 일 한 줄 ── */
 
   function rowHTML(t, iso) {
+    if (t.virtual) {
+      return '<li class="task task-anniv" role="note" data-who="both" data-routine="normal"' +
+        ' data-virtual="1" data-drag="off" title="' + esc(t.title) + '">' +
+        '<span class="anniv-pin" aria-hidden="true"></span>' +
+        '<span class="anniv-badge">' + esc(t.badge || '기념일') + '</span>' +
+        '<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span></li>';
+    }
     const routine = !!t.routine;
     const done = S.isDoneOn(t, iso);
     // 시간 → 매주/매달 → 제목
@@ -275,7 +333,7 @@
     el.week.innerHTML = weekDays().map(iso => {
       const d = U.parseISO(iso);
       const dow = d.getDay();
-      const all = dayList(iso);
+      const all = withAnniversaries(iso);
       const shown = all.filter(t => isVisible(t, iso));
       const classes = ['day'];
       if (iso === today) classes.push('is-today');
@@ -283,7 +341,7 @@
       const count = shown.length ? '<span class="day-count">' + shown.length + '</span>' : '';
       return '<article class="' + classes.join(' ') + '" data-day="' + iso + '" data-drop-day="' + iso + '">' +
         '<header class="day-head">' +
-          '<span class="day-name">' + DAY_NAMES[dow] + '</span>' +
+          '<span class="day-name">' + DAY_EN[dow] + '</span>' +
           '<span class="day-num">' + d.getDate() + '</span>' + count +
           '<button class="day-add-btn" type="button" data-add-day="' + iso + '" aria-label="' +
             formatDate(iso) + '에 할 일 추가" title="할 일 추가">+</button>' +
@@ -297,13 +355,13 @@
     const today = U.todayISO();
     el.weekStrip.innerHTML = weekDays().map(iso => {
       const d = U.parseISO(iso);
-      const count = dayList(iso).filter(t => isVisible(t, iso)).length;
+      const count = withAnniversaries(iso).filter(t => isVisible(t, iso)).length;
       const cls = ['ws-day'];
       if (iso === today) cls.push('is-today');
       if (count) cls.push('has-tasks');
       return '<button class="' + cls.join(' ') + '" type="button" data-goto="' + iso + '" aria-label="' +
         formatDate(iso) + '">' +
-        '<span class="ws-name">' + DAY_NAMES[d.getDay()] + '</span>' +
+        '<span class="ws-name">' + DAY_EN_SHORT[d.getDay()] + '</span>' +
         '<span class="ws-num">' + d.getDate() + '</span>' +
         '<span class="ws-dot"></span></button>';
     }).join('');
@@ -338,7 +396,7 @@
       const d = U.parseISO(iso);
       const dow = d.getDay();
       const inMonth = d.getMonth() === monthNum;
-      const all = dayList(iso).filter(t => isVisible(t, iso));
+      const all = withAnniversaries(iso).filter(t => isVisible(t, iso));
       const cls = ['mcell'];
       if (!inMonth) cls.push('is-out');
       if (iso === today) cls.push('is-today');
@@ -575,6 +633,7 @@
     if (!U.isISO(iso)) return;
     view.dayIso = iso;
     render();
+    if (!el.dayPanel) return;
     requestAnimationFrame(() => {
       try { el.dayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
     });
@@ -582,6 +641,7 @@
 
   /** 월간에서는 달력 아래에 그날 일정이 늘 펼쳐져 있습니다. */
   function renderDayPanelArea(data) {
+    if (!el.dayPanel) return;
     const show = view.mode === 'month' && !!view.dayIso;
     el.dayPanel.hidden = !show;
     if (!show) return;
@@ -591,12 +651,21 @@
   function renderDayPanel() {
     const iso = view.dayIso;
     if (!iso) return;
-    const all = dayList(iso);
+    const all = withAnniversaries(iso);
     const shown = all.filter(t => isVisible(t, iso));
     const doneCount = all.filter(t => S.isDoneOn(t, iso)).length;
     el.dayPanelTitle.textContent = formatDate(iso);
     el.dayPanelSub.textContent = all.length ? all.length + '개 · ' + doneCount + '개 완료' : '아직 비어 있어요';
-    el.dayPanelList.innerHTML = shown.map(t => {
+    const dayKey = 'day:' + iso;
+    const opening = !!(view.inline && view.inline.key === dayKey);
+    const rowsHtml = shown.map(t => {
+      if (t.virtual) {
+        return '<li class="task task-wide task-anniv" role="note" data-who="both" data-routine="normal"' +
+          ' data-virtual="1" data-drag="off">' +
+          '<span class="anniv-pin" aria-hidden="true"></span>' +
+          '<span class="anniv-badge">' + esc(t.badge || '기념일') + '</span>' +
+          '<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span></li>';
+      }
       const done = S.isDoneOn(t, iso);
       const bits = [];
       if (t.time) bits.push('<span class="task-time">' + esc(t.time) + '</span>');
@@ -607,23 +676,15 @@
         '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off">' +
         '<button class="task-check" type="button" data-check="' + t.id + '" aria-label="완료 표시" aria-pressed="' + done + '"></button>' +
         bits.join('') + '</li>';
-    }).join('') || '<li class="day-empty">이 날은 아직 비어 있어요. 아래에 바로 적어보세요.</li>';
+    }).join('');
+    el.dayPanelList.innerHTML = rowsHtml +
+      (opening ? inlineHTML(dayKey, '할 일 적고 Enter')
+               : (shown.length ? '' : '<li class="day-empty">이 날은 아직 비어 있어요. ＋ 를 눌러 적어보세요.</li>'));
 
     el.dayPanelMeta.textContent = view.filter === 'all' ? '' : PERSON_LABEL[view.filter] + ' 필터';
     el.dayPanelHint.textContent = all.some(t => t.routine) ? '루틴 회차도 여기서 함께 보여요' : '';
   }
 
-  function addFromDayPanel() {
-    const title = (el.dayPanelAddInput.value || '').trim();
-    if (!view.dayIso || !title) return;
-    let text = title, time = '';
-    const m = text.match(/^(\d{1,2})[:.．](\d{2})\s+(.+)$/);
-    if (m) { time = String(m[1]).padStart(2, '0') + ':' + m[2]; text = m[3]; }
-    S.addTask({ title: text, time: time, date: view.dayIso, who: view.filter === 'all' ? 'both' : view.filter });
-    el.dayPanelAddInput.value = '';
-    render();
-    try { el.dayPanelAddInput.focus({ preventScroll: true }); } catch (e) {}
-  }
 
   /* ═══════════════ 설정 ═══════════════ */
 
@@ -720,6 +781,7 @@
     const row = e.target.closest('.task');
     if (!row) return;
     if (row.closest('.sheet')) return;                        // 시트 안의 줄은 자체 핸들러가 처리
+    if (row.getAttribute('data-virtual')) return;             // 기념일 줄은 끌거나 열지 않아요
     if (e.target.closest('.task-check')) return;
     if (view.sheetId) return;
     drag.tx = {
@@ -872,10 +934,24 @@
     drag.ghost.style.top = (y - drag.grabY) + 'px';
   }
 
+  /** 카드 사이 여백에 떨어뜨려도 가까운 날짜로 보냅니다. */
+  function nearestDay(x, y) {
+    const days = Array.prototype.slice.call(document.querySelectorAll('.day[data-drop-day]'));
+    let best = null, bestDist = Infinity;
+    days.forEach(d => {
+      const r = d.getBoundingClientRect();
+      const dx = x < r.left ? r.left - x : (x > r.right ? x - r.right : 0);
+      const dy = y < r.top ? r.top - y : (y > r.bottom ? y - r.bottom : 0);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bestDist) { bestDist = dist; best = d; }
+    });
+    return bestDist <= 24 ? best : null;
+  }
+
   function resolveDrop(x, y) {
     const under = document.elementFromPoint(x, y);
     if (!under || !under.closest) return null;
-    const holder = under.closest('[data-drop-day]');
+    const holder = under.closest('[data-drop-day]') || nearestDay(x, y);
     if (!holder) return null;
 
     const place = { date: holder.getAttribute('data-drop-day') };
@@ -938,20 +1014,20 @@
 
   function bind() {
     /* 이전/다음 (주간·월간 공통) */
-    el.prevWeek.addEventListener('click', () => stepBack(true));
-    el.nextWeek.addEventListener('click', () => stepBack(false));
-    el.todayBtn.addEventListener('click', goToday);
-    el.monthLabel.addEventListener('click', goToday);
+    on(el.prevWeek, 'click', () => stepBack(true));
+    on(el.nextWeek, 'click', () => stepBack(false));
+    on(el.todayBtn, 'click', goToday);
+    on(el.monthLabel, 'click', goToday);
 
     /* 보기 전환 */
-    el.viewTabs.addEventListener('click', e => {
+    on(el.viewTabs, 'click', e => {
       const b = e.target.closest('[data-view]');
       if (!b) return;
       setMode(b.getAttribute('data-view'));
     });
 
     /* 필터 */
-    el.filters.addEventListener('click', e => {
+    on(el.filters, 'click', e => {
       const btn = e.target.closest('[data-filter]');
       if (!btn) return;
       view.filter = btn.getAttribute('data-filter');
@@ -959,34 +1035,34 @@
     });
 
     /* 제목 편집 */
-    el.appTitle.addEventListener('input', () => {
+    on(el.appTitle, 'input', () => {
       clearTimeout(titleTimer);
       const value = el.appTitle.textContent.trim().slice(0, 24);
       titleTimer = setTimeout(() => { S.updateSettings({ title: value || '우리의 주간' }); }, 260);
     });
-    el.appTitle.addEventListener('keydown', e => {
+    on(el.appTitle, 'keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); el.appTitle.blur(); }
       if (e.key === 'Escape') { el.appTitle.textContent = S.get().settings.title; el.appTitle.blur(); }
     });
-    el.appTitle.addEventListener('blur', () => {
+    on(el.appTitle, 'blur', () => {
       const value = el.appTitle.textContent.trim().slice(0, 24) || '우리의 주간';
       if (value !== S.get().settings.title) S.updateSettings({ title: value });
       el.appTitle.textContent = value;
     });
 
     /* 디데이 배지 → 설정 */
-    el.ddayBadge.addEventListener('click', () => {
+    on(el.ddayBadge, 'click', () => {
       openSettings();
       setTimeout(() => el.setDdayLabel.focus(), 220);
     });
 
     /* 동기화 / 설정 */
-    el.syncBtn.addEventListener('click', openSettings);
-    el.settingsBtn.addEventListener('click', openSettings);
-    el.settingsClose.addEventListener('click', closeSettings);
-    el.settingsBackdrop.addEventListener('click', closeSettings);
-    el.bannerClose.addEventListener('click', () => S.dismissBanner());
-    el.bannerSetup.addEventListener('click', openSettings);
+    on(el.syncBtn, 'click', openSettings);
+    on(el.settingsBtn, 'click', openSettings);
+    on(el.settingsClose, 'click', closeSettings);
+    on(el.settingsBackdrop, 'click', closeSettings);
+    on(el.bannerClose, 'click', () => S.dismissBanner());
+    on(el.bannerSetup, 'click', openSettings);
 
     /* 보드 클릭 (체크 / 추가) */
     function boardClick(e) {
@@ -1011,20 +1087,20 @@
       const body = e.target.closest('.day-body');
       if (body && body.getAttribute('data-add')) startInline(body.getAttribute('data-add'));
     }
-    el.week.addEventListener('click', boardClick);
+    on(el.week, 'click', boardClick);
 
     /* 키보드로 할 일 열기 */
     function boardKey(e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const row = e.target.closest && e.target.closest('.task');
-      if (!row) return;
+      if (!row || row.getAttribute('data-virtual')) return;
       e.preventDefault();
       openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur') || '');
     }
-    el.week.addEventListener('keydown', boardKey);
+    on(el.week, 'keydown', boardKey);
 
     /* 요일 스트립 */
-    el.weekStrip.addEventListener('click', e => {
+    on(el.weekStrip, 'click', e => {
       const b = e.target.closest('[data-goto]');
       if (!b) return;
       const target = document.querySelector('.day[data-day="' + b.getAttribute('data-goto') + '"]');
@@ -1034,28 +1110,34 @@
     });
 
     /* 월간: 날짜 누르기 → 메모 자리에 그날 일정 */
-    el.monthGrid.addEventListener('click', e => {
+    on(el.monthGrid, 'click', e => {
       const cell = e.target.closest('[data-month-day]');
       if (!cell) return;
       selectDay(cell.getAttribute('data-month-day'));
     });
 
-    /* 인라인 날짜 패널 */
-    el.dayPanelAddBtn.addEventListener('click', addFromDayPanel);
-    el.dayPanelAddInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); addFromDayPanel(); }
-    });
-    el.dayPanelList.addEventListener('click', e => {
+    /* 인라인 날짜 패널 — 주간 보드와 똑같은 방식(+ 버튼 / 빈 자리 → 인라인 입력) */
+    function startDayPanelInline() {
+      if (view.mode !== 'month' || !view.dayIso) return;
+      startInline('day:' + view.dayIso);
+    }
+    on(el.dayPanelAdd, 'click', e => { e.preventDefault(); startDayPanelInline(); });
+    on(el.dayPanelList, 'click', e => {
       const checkBtn = e.target.closest('.task-check');
       const row = e.target.closest('.task');
-      if (!row) return;
+      if (!row) {
+        if (e.target.closest('.inline-form')) return;
+        startDayPanelInline();
+        return;
+      }
+      if (row.getAttribute('data-virtual')) return;
       if (checkBtn) {
         S.toggleOn(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
         return;
       }
       openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
     });
-    el.dayPanelList.addEventListener('keydown', e => {
+    on(el.dayPanelList, 'keydown', e => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const row = e.target.closest && e.target.closest('.task');
       if (!row) return;
@@ -1063,7 +1145,7 @@
       e.preventDefault();
       openSheet(row.getAttribute('data-task-id'), row.getAttribute('data-occur'));
     });
-    el.dayPanelGotoWeek.addEventListener('click', () => {
+    on(el.dayPanelGotoWeek, 'click', () => {
       const iso = view.dayIso;
       if (!iso) return;
       view.anchor = U.startOfWeek(iso, S.get().settings.weekStart);
@@ -1109,13 +1191,13 @@
     });
 
     /* 시트 */
-    el.sheetClose.addEventListener('click', () => closeSheet());
-    el.sheetBackdrop.addEventListener('click', () => closeSheet());
-    el.sheetTitle.addEventListener('input', scheduleSheetSave);
-    el.sheetTime.addEventListener('input', scheduleSheetSave);
-    el.sheetTime.addEventListener('blur', () => { scheduleSheetSave(); });
-    el.sheetMemo.addEventListener('input', scheduleSheetSave);
-    el.sheetWho.addEventListener('click', e => {
+    on(el.sheetClose, 'click', () => closeSheet());
+    on(el.sheetBackdrop, 'click', () => closeSheet());
+    on(el.sheetTitle, 'input', scheduleSheetSave);
+    on(el.sheetTime, 'input', scheduleSheetSave);
+    on(el.sheetTime, 'blur', () => { scheduleSheetSave(); });
+    on(el.sheetMemo, 'input', scheduleSheetSave);
+    on(el.sheetWho, 'click', e => {
       const b = e.target.closest('[data-who]');
       if (!b || !view.sheetId) return;
       S.updateTask(view.sheetId, { who: b.getAttribute('data-who') });
@@ -1124,7 +1206,7 @@
     });
 
     /* 루틴 */
-    el.sheetRoutine.addEventListener('change', () => {
+    on(el.sheetRoutine, 'change', () => {
       if (!view.sheetId) return;
       const t = S.findTask(view.sheetId);
       if (!t) return;
@@ -1147,7 +1229,7 @@
       }
     });
 
-    el.routineFreq.addEventListener('click', e => {
+    on(el.routineFreq, 'click', e => {
       const b = e.target.closest('[data-freq]');
       if (!b || !view.sheetId) return;
       const freq = b.getAttribute('data-freq');
@@ -1157,7 +1239,7 @@
       updateSheetMeta();
     });
 
-    el.quickMoves.addEventListener('click', e => {
+    on(el.quickMoves, 'click', e => {
       const btn = e.target.closest('[data-move]');
       if (!btn || !view.sheetId) return;
       const t = S.findTask(view.sheetId);
@@ -1168,7 +1250,7 @@
       else if (kind === 'nextweek') moveSheetTask({ date: U.addDaysISO(base, 7) }, '다음 주로 옮겼어요');
     });
 
-    el.quickDate.addEventListener('change', () => {
+    on(el.quickDate, 'change', () => {
       if (!view.sheetId) return;
       const d = el.quickDate.value;
       if (!d) return;
@@ -1176,13 +1258,13 @@
     });
 
     /* 루틴 회차 이동 질문 */
-    el.moveClose.addEventListener('click', closeMovePrompt);
-    el.moveCancel.addEventListener('click', closeMovePrompt);
-    el.moveBackdrop.addEventListener('click', closeMovePrompt);
-    el.moveException.addEventListener('click', () => applyMovePrompt('exception'));
-    el.moveSeries.addEventListener('click', () => applyMovePrompt('series'));
+    on(el.moveClose, 'click', closeMovePrompt);
+    on(el.moveCancel, 'click', closeMovePrompt);
+    on(el.moveBackdrop, 'click', closeMovePrompt);
+    on(el.moveException, 'click', () => applyMovePrompt('exception'));
+    on(el.moveSeries, 'click', () => applyMovePrompt('series'));
 
-    el.sheetDelete.addEventListener('click', () => {
+    on(el.sheetDelete, 'click', () => {
       if (!view.sheetId) return;
       const id = view.sheetId;
       const t = S.findTask(id);
@@ -1200,10 +1282,10 @@
       clearTimeout(settingTimer);
       settingTimer = setTimeout(() => S.updateSettings(patch()), 250);
     }
-    el.setTitle.addEventListener('input', () => saveSettingsSoon(() => ({ title: el.setTitle.value.trim() || '우리의 주간' })));
-    el.setDdayLabel.addEventListener('input', () => saveSettingsSoon(() => ({ dday: { label: el.setDdayLabel.value.trim() } })));
-    el.setDdayDate.addEventListener('change', () => saveSettingsSoon(() => ({ dday: { date: el.setDdayDate.value } })));
-    el.setWeekStart.addEventListener('click', e => {
+    on(el.setTitle, 'input', () => saveSettingsSoon(() => ({ title: el.setTitle.value.trim() || '우리의 주간' })));
+    on(el.setDdayLabel, 'input', () => saveSettingsSoon(() => ({ dday: { label: el.setDdayLabel.value.trim() } })));
+    on(el.setDdayDate, 'change', () => saveSettingsSoon(() => ({ dday: { date: el.setDdayDate.value } })));
+    on(el.setWeekStart, 'click', e => {
       const b = e.target.closest('[data-weekstart]');
       if (!b) return;
       const ws = b.getAttribute('data-weekstart');
@@ -1213,26 +1295,26 @@
       view.monthAnchor = U.startOfMonth(view.monthAnchor);
       render();
     });
-    el.setHideDone.addEventListener('change', () => S.updateSettings({ hideDone: el.setHideDone.checked }));
+    on(el.setHideDone, 'change', () => S.updateSettings({ hideDone: el.setHideDone.checked }));
 
-    el.resetSample.addEventListener('click', e => {
+    on(el.resetSample, 'click', e => {
       if (armButton(e.currentTarget, '정말 되돌릴까요?')) {
         S.resetSample();
         closeSettings();
         toast('샘플 데이터로 되돌렸어요');
       }
     });
-    el.clearAll.addEventListener('click', e => {
+    on(el.clearAll, 'click', e => {
       if (armButton(e.currentTarget, '정말 다 지울까요?')) {
         S.clearAll();
         closeSettings();
         toast('모두 지웠어요');
       }
     });
-    el.signOutBtn.addEventListener('click', () => { closeSettings(); S.signOut(); });
+    on(el.signOutBtn, 'click', () => { closeSettings(); S.signOut(); });
 
     /* 로그인 게이트 */
-    el.googleSignIn.addEventListener('click', async () => {
+    on(el.googleSignIn, 'click', async () => {
       el.gateNote.textContent = '로그인 창을 여는 중…';
       if (S.state.auth.allowed === false) { await S.signOut(); }
       await S.signIn();
@@ -1385,8 +1467,51 @@
 
   /* ═══════════════ 시작 ═══════════════ */
 
+  /* 옛 화면(캐시) + 새 스크립트가 섞이면 흰 화면 대신 안내를 띄웁니다. */
+  function showFallbackNotice() {
+    if (document.getElementById('shellFallback')) return;
+    const box = document.createElement('div');
+    box.id = 'shellFallback';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:9999;background:#fff;' +
+      'border:1.5px solid #111827;border-radius:0;padding:18px 18px 16px;box-shadow:0 10px 30px rgba(17,24,39,.14);' +
+      'font-family:inherit;color:#111827;line-height:1.5;';
+    box.innerHTML = '<strong style="display:block;font-size:15px;margin-bottom:6px">화면을 새로 불러올게요</strong>' +
+      '<p style="margin:0 0 12px;font-size:13px;color:#4b5563">예전 버전 화면이 남아 있어서 지금 화면을 그릴 수 없어요. 아래 버튼을 한 번 눌러주세요.</p>';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '새로 고침';
+    btn.style.cssText = 'width:100%;padding:12px;background:#111827;color:#fff;border:0;font-size:14px;font-weight:700;cursor:pointer;';
+    btn.addEventListener('click', () => { location.replace(location.pathname + '?build=' + BUILD + '&t=' + Date.now()); });
+    box.appendChild(btn);
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  function shellVersionOk() {
+    const meta = document.querySelector(SHELL_META);
+    return !!meta && meta.getAttribute('content') === BUILD;
+  }
+
+  function healShell() {
+    const KEY = 'planner.shell-heal';
+    let tries = 0;
+    try { tries = Number(sessionStorage.getItem(KEY) || '0'); } catch (e) {}
+    if (tries < 1) {
+      try { sessionStorage.setItem(KEY, String(tries + 1)); } catch (e) {}
+      location.replace(location.pathname + '?build=' + BUILD + '&t=' + Date.now());
+      return;
+    }
+    showFallbackNotice();
+  }
+
   function boot() {
     cacheEls();
+    // 껍데기(index.html)와 이 스크립트가 다른 버전이면: 화면을 그릴 수 있을 때는
+    // 그대로 그려서 쓰게 하고, 아예 그릴 수 없을 때만 새로 불러옵니다.
+    const versionOk = shellVersionOk();
+    const usable = !!(el.week && el.viewTabs && el.filters);
+    if (!versionOk && !usable) { healShell(); return; }
+    if (versionOk) { try { sessionStorage.removeItem('planner.shell-heal'); } catch (e) {} }
     bind();
     S.subscribe(render);
     S.init();
@@ -1418,8 +1543,18 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // 새 워커가 화면을 인계하면 한 번만 다시 불러 새 껍데기로 맞춥니다.
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* 오프라인 캐시는 있으면 좋은 정도 */ });
+      navigator.serviceWorker
+        .register('sw.js', { updateViaCache: 'none' })
+        .catch(() => { /* 오프라인 캐시는 있으면 좋은 정도 */ });
     });
   }
 

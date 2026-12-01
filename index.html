@@ -6,6 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
+<meta name="app-build" content="4" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -13,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css" />
+<link rel="stylesheet" href="css/styles.css?v=4" />
 </head>
 <body>
 <div id="app">
@@ -80,12 +81,9 @@
           <h2 class="day-inline-title" id="dayPanelTitle">12월 1일 (화)</h2>
           <span class="day-inline-sub" id="dayPanelSub"></span>
         </div>
+        <button class="day-add-btn" id="dayPanelAdd" type="button" data-add-panel aria-label="이 날 할 일 추가" title="할 일 추가">+</button>
       </div>
       <ul class="tasks day-inline-list" id="dayPanelList"></ul>
-      <div class="day-add">
-        <input class="field-input" id="dayPanelAddInput" type="text" placeholder="이 날 할 일 적고 Enter" maxlength="120" autocomplete="off" />
-        <button class="ghost-btn" id="dayPanelAddBtn" type="button">추가</button>
-      </div>
       <p class="day-add-hint" id="dayPanelHint"></p>
       <div class="day-inline-foot">
         <span class="sheet-meta" id="dayPanelMeta"></span>
@@ -303,8 +301,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>실행취소</button>
 </div>
 
-<script src="firebase-config.js"></script>
-<script src="js/store.js"></script>
-<script src="js/app.js"></script>
+<script src="firebase-config.js?v=4"></script>
+<script src="js/store.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>
