@@ -1,6 +1,6 @@
 /* 우리의 주간 — 오프라인 캐시 (앱 껍데기만)
  * 네트워크 우선 + 실패하면 캐시. 파일을 고쳤을 때 옛 화면이 남지 않게 합니다. */
-const CACHE = 'couple-planner-v1';
+const CACHE = 'couple-planner-v2';
 const SHELL = [
   './',
   './index.html',

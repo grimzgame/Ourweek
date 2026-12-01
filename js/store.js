@@ -1,5 +1,11 @@
 /* 우리의 주간 — 데이터 계층
  * 로컬(localStorage) ↔ Firebase(Firestore) 두 가지 모드를 같은 API 로 씁니다.
+ *
+ * 루틴(반복) 모델
+ *   t.date               : 루틴의 시작일(기준일)
+ *   t.routine            : null | 'weekly' | 'monthly'
+ *   t.completedDates[]   : 루틴이 실제로 완료된 날짜들 (그 날짜의 회차만 완료)
+ *   일반 할 일은 기존처럼 t.done 하나로 완료를 표시합니다.
  */
 (function () {
   'use strict';
@@ -7,8 +13,10 @@
   const STORAGE_KEY = 'couple-planner.v1';
   const BANNER_KEY = 'couple-planner.banner-dismissed';
   const CLIENT_ID = Math.random().toString(36).slice(2);
-  const SOMEDAY_KEYS = ['together', 'place', 'memo'];
-  const WHO = ['kevin', 'heechan', 'both'];
+  const SOMEDAY_KEYS = ['memo'];
+  const WHO = ['byeongcheon', 'heechan', 'both'];
+  const WHO_ALIAS = { kevin: 'byeongcheon' };
+  const ROUTINE_TYPES = ['weekly', 'monthly'];
 
   /* ── 날짜 유틸 ── */
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -17,10 +25,20 @@
     const [y, m, d] = String(s).split('-').map(Number);
     return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0, 0);
   }
+  function isISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
   function todayISO() { return toISO(new Date()); }
   function addDaysISO(iso, n) {
     const d = parseISO(iso);
     d.setDate(d.getDate() + n);
+    return toISO(d);
+  }
+  function addMonthsISO(iso, n) {
+    const d = parseISO(iso);
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + n);
+    const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, dim));
     return toISO(d);
   }
   function diffDays(fromISO, toISOStr) {
@@ -33,6 +51,15 @@
     const offset = weekStart === 'sun' ? day : (day + 6) % 7;
     d.setDate(d.getDate() - offset);
     return toISO(d);
+  }
+  function startOfMonth(iso) {
+    const d = parseISO(iso);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01';
+  }
+  function dayOfMonth(iso) { return Number(String(iso).slice(8, 10)); }
+  function daysInMonth(iso) {
+    const d = parseISO(iso);
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   }
 
   function uid(prefix) {
@@ -47,6 +74,11 @@
     dday: { label: '', date: '' },
   };
 
+  function normalizeWho(who) {
+    if (WHO_ALIAS[who]) who = WHO_ALIAS[who];
+    return WHO.indexOf(who) >= 0 ? who : 'both';
+  }
+
   function normalize(raw) {
     const data = raw && typeof raw === 'object' ? raw : {};
     const settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
@@ -56,28 +88,62 @@
     if (!data.settings || !data.settings.title) settings.title = DEFAULT_SETTINGS.title;
 
     const list = Array.isArray(data.tasks) ? data.tasks : [];
-    const tasks = list.filter(t => t && typeof t === 'object' && t.id).map(t => ({
-      id: String(t.id),
-      title: String(t.title == null ? '' : t.title).slice(0, 300),
-      time: typeof t.time === 'string' ? t.time.slice(0, 16) : '',
-      who: WHO.indexOf(t.who) >= 0 ? t.who : 'both',
-      memo: typeof t.memo === 'string' ? t.memo.slice(0, 4000) : '',
-      checklist: Array.isArray(t.checklist)
-        ? t.checklist.filter(c => c && typeof c === 'object').map(c => ({
-            id: String(c.id || uid('c')),
-            text: String(c.text == null ? '' : c.text).slice(0, 200),
-            done: !!c.done,
-          }))
-        : [],
-      done: !!t.done,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? t.date : null,
-      someday: SOMEDAY_KEYS.indexOf(t.someday) >= 0 ? t.someday : null,
-      order: typeof t.order === 'number' && isFinite(t.order) ? t.order : 0,
-      createdAt: t.createdAt || new Date().toISOString(),
-      updatedAt: t.updatedAt || t.createdAt || new Date().toISOString(),
-    }));
+    const tasks = list.filter(t => t && typeof t === 'object' && t.id).map(t => {
+      const date = isISO(t.date) ? t.date : null;
+      let routine = ROUTINE_TYPES.indexOf(t.routine) >= 0 ? t.routine : null;
+      if (!date) routine = null;   // 루틴은 기준일이 있어야 성립
+      return {
+        id: String(t.id),
+        title: String(t.title == null ? '' : t.title).slice(0, 300),
+        time: typeof t.time === 'string' ? t.time.slice(0, 16) : '',
+        who: normalizeWho(t.who),
+        memo: typeof t.memo === 'string' ? t.memo.slice(0, 4000) : '',
+        checklist: Array.isArray(t.checklist)
+          ? t.checklist.filter(c => c && typeof c === 'object').map(c => ({
+              id: String(c.id || uid('c')),
+              text: String(c.text == null ? '' : c.text).slice(0, 200),
+              done: !!c.done,
+            }))
+          : [],
+        done: routine ? false : !!t.done,
+        date: date,
+        // 이전 버전의 3칸(같이 할 일/가고 싶은 곳/메모)은 하나의 메모로 합칩니다.
+        someday: !date && (t.someday || t.somedayKey) ? 'memo' : null,
+        routine: routine,
+        completedDates: routine
+          ? (Array.isArray(t.completedDates) ? t.completedDates.filter(isISO) : [])
+          : [],
+        order: typeof t.order === 'number' && isFinite(t.order) ? t.order : 0,
+        createdAt: t.createdAt || new Date().toISOString(),
+        updatedAt: t.updatedAt || t.createdAt || new Date().toISOString(),
+      };
+    });
 
-    return { version: 1, settings: settings, tasks: tasks };
+    return { version: 2, settings: settings, tasks: tasks };
+  }
+
+  /* ── 루틴 계산 ── */
+
+  /** 이 루틴이 iso 날짜에 나타나는가? */
+  function occursOn(t, iso) {
+    if (!t || !t.routine || !t.date || !isISO(iso)) return false;
+    if (iso < t.date) return false;
+    if (t.routine === 'weekly') {
+      return parseISO(t.date).getDay() === parseISO(iso).getDay();
+    }
+    // 매달: 기준일과 같은 날. 그 달에 없는 날(29·30·31)은 그 달 마지막 날에.
+    const anchorDay = dayOfMonth(t.date);
+    return dayOfMonth(iso) === Math.min(anchorDay, daysInMonth(iso));
+  }
+
+  function sortTasks(list) {
+    return list.slice().sort((a, b) => (a.order - b.order) || String(a.createdAt).localeCompare(String(b.createdAt)));
+  }
+
+  function isDoneOn(t, iso) {
+    if (!t) return false;
+    if (t.routine) return (t.completedDates || []).indexOf(iso) >= 0;
+    return !!t.done;
   }
 
   /* ── 샘플 데이터 (이번 주 기준으로 생성) ── */
@@ -93,7 +159,8 @@
       seq += 1;
       return Object.assign({
         id: uid('t'), title: '', time: '', who: 'both', memo: '', checklist: [],
-        done: false, date: null, someday: null, order: seq, createdAt: now, updatedAt: now,
+        done: false, date: null, someday: null, routine: null, completedDates: [], order: seq,
+        createdAt: now, updatedAt: now,
       }, o);
     }
 
@@ -113,26 +180,35 @@
         dday: { label: '우리 여행', date: addDaysISO(today, 21) },
       },
       tasks: [
+        // 일반 일정
         task({ title: '아침에 같이 산책', who: 'both', time: '08:00', done: true, date: rel(-1) }),
         task({ title: '저녁 김치찌개 끓이기', who: 'heechan', time: '19:00', date: rel(0) }),
-        task({ title: '헬스장 40분', who: 'kevin', time: '21:00', date: rel(0) }),
+        task({ title: '헬스장 40분', who: 'byeongcheon', time: '21:00', date: rel(0) }),
         task({ title: '퇴근하고 카페 데이트', who: 'both', time: '20:00', memo: '집 근처 조용한 곳으로', date: rel(1) }),
-        task({ title: '포켓몬 카드 정리', who: 'kevin', date: rel(1), checklist: [
+        task({ title: '포켓몬 카드 정리', who: 'byeongcheon', date: rel(1), checklist: [
           { id: uid('c'), text: '싱글카드 분류', done: true },
           { id: uid('c'), text: '번개장터에 올릴 것 골라두기', done: false },
         ] }),
         task({ title: '넷플릭스 볼 거 고르기', who: 'both', done: true, date: rel(-1) }),
-        task({ title: '친구들 모임', who: 'kevin', time: '21:00', date: rel(2) }),
+        task({ title: '친구들 모임', who: 'byeongcheon', time: '21:00', date: rel(2) }),
         task({ title: '주말 데이트 — 전시 보기', who: 'both', time: '14:00', memo: '표 예매해두기', date: rel(3), checklist: [
           { id: uid('c'), text: '예매하기', done: true },
           { id: uid('c'), text: '가는 길 확인', done: false },
         ] }),
-        task({ title: '집 청소', who: 'both', date: rel(4) }),
-        task({ title: '제주도 여행 계획 짜기', who: 'both', someday: 'together' }),
-        task({ title: '커플 요리 클래스 알아보기', who: 'heechan', someday: 'together' }),
-        task({ title: '성수동 카페 투어', who: 'both', someday: 'place' }),
-        task({ title: '남산 야경 보러 가기', who: 'both', someday: 'place' }),
-        task({ title: '희찬 생일 선물 아이디어', who: 'kevin', someday: 'memo' }),
+
+        // 루틴 (매주 / 매달) — 6가지 색을 한 화면에서 볼 수 있게
+        task({ title: '헬스장 가기', who: 'byeongcheon', time: '07:00', date: rel(-1), routine: 'weekly',
+               completedDates: [rel(-1)] }),
+        task({ title: '요가 · 스트레칭', who: 'heechan', time: '19:30', date: rel(-2), routine: 'weekly' }),
+        task({ title: '집 청소', who: 'both', time: '10:00', date: d(0).slice(0, 8) + '01', routine: 'monthly' }),
+        task({ title: '주간 회고 쓰기', who: 'heechan', date: rel(-1), routine: 'weekly',
+               completedDates: [rel(-1)] }),
+
+        // 메모
+        task({ title: '제주도 여행 계획 짜기', who: 'both', someday: 'memo' }),
+        task({ title: '커플 요리 클래스 알아보기', who: 'heechan', someday: 'memo' }),
+        task({ title: '성수동 카페 투어 · 남산 야경', who: 'both', someday: 'memo' }),
+        task({ title: '희찬 생일 선물 아이디어', who: 'byeongcheon', someday: 'memo' }),
         task({ title: '집들이 메뉴 후보', who: 'both', someday: 'memo' }),
       ],
     });
@@ -342,19 +418,28 @@
   function containerKey(t) {
     if (t.date) return 'day:' + t.date;
     if (SOMEDAY_KEYS.indexOf(t.someday) >= 0) return 'someday:' + t.someday;
-    return 'someday:together';
+    return 'someday:memo';
   }
 
   function listFor(key) {
-    return state.data.tasks
-      .filter(t => containerKey(t) === key)
-      .sort((a, b) => (a.order - b.order) || String(a.createdAt).localeCompare(String(b.createdAt)));
+    return sortTasks(state.data.tasks.filter(t => containerKey(t) === key));
   }
 
   function nextOrder(key) {
     const list = listFor(key);
     if (!list.length) return 1;
     return list[list.length - 1].order + 1;
+  }
+
+  /** 그 날짜에 보이는 할 일들 — 일반 일정 + 루틴 회차 */
+  function tasksOn(iso) {
+    if (!state.data) return [];
+    return sortTasks(state.data.tasks.filter(t => t.date === iso || occursOn(t, iso)));
+  }
+
+  function memoList() {
+    if (!state.data) return [];
+    return sortTasks(state.data.tasks.filter(t => !t.date && t.someday === 'memo'));
   }
 
   /* ── 변경 API ── */
@@ -370,6 +455,8 @@
       done: false,
       date: null,
       someday: null,
+      routine: null,
+      completedDates: [],
       order: 0,
       createdAt: now,
       updatedAt: now,
@@ -377,8 +464,11 @@
     Object.assign(t, partial || {});
     t.title = String(t.title || '').trim();
     if (!t.title) return null;
+    t.who = normalizeWho(t.who);
     if (t.date) t.someday = null;
-    else if (!t.someday) t.someday = 'together';
+    else t.someday = 'memo';
+    if (!t.date || ROUTINE_TYPES.indexOf(t.routine) < 0) { t.routine = null; t.completedDates = []; }
+    else { t.done = false; t.completedDates = []; }
     const key = containerKey(t);
     t.order = typeof partial.order === 'number' ? partial.order : nextOrder(key);
     state.data.tasks.push(t);
@@ -398,9 +488,24 @@
       else if (k === 'checklist') t.checklist = (patch.checklist || []).map(c => ({
         id: c.id || uid('c'), text: String(c.text || '').slice(0, 200), done: !!c.done,
       }));
-      else if (k === 'who') { if (WHO.indexOf(patch.who) >= 0) t.who = patch.who; }
+      else if (k === 'who') t.who = normalizeWho(patch.who);
       else if (k === 'done') t.done = !!patch.done;
-      else if (k === 'date' || k === 'someday' || k === 'time' || k === 'memo') t[k] = patch[k];
+      else if (k === 'routine') {
+        if (patch.routine === undefined || patch.routine === null || patch.routine === false) {
+          t.routine = null;
+          t.completedDates = [];
+        } else if (ROUTINE_TYPES.indexOf(patch.routine) >= 0) {
+          t.routine = patch.routine;
+          if (!Array.isArray(t.completedDates)) t.completedDates = [];
+          t.done = false;
+        }
+      }
+      else if (k === 'date') {
+        t.date = isISO(patch.date) ? patch.date : null;
+        t.someday = t.date ? null : 'memo';
+        if (!t.date) { t.routine = null; t.completedDates = []; }
+      }
+      else if (k === 'someday' || k === 'time' || k === 'memo') t[k] = patch[k];
     });
     t.updatedAt = new Date().toISOString();
     touch();
@@ -410,9 +515,35 @@
   function toggleTask(id) {
     const t = findTask(id);
     if (!t) return;
+    if (t.routine) {
+      const iso = t.date && t.date > todayISO() ? t.date : todayISO();
+      return toggleOn(id, iso);
+    }
     t.done = !t.done;
     t.updatedAt = new Date().toISOString();
     touch();
+  }
+
+  /** 특정 날짜(회차)의 완료만 바꿉니다. */
+  function setDoneOn(id, iso, done) {
+    const t = findTask(id);
+    if (!t) return null;
+    if (t.routine) {
+      const set = (t.completedDates || []).filter(d => d !== iso);
+      if (done) set.push(iso);
+      t.completedDates = set.sort();
+    } else {
+      t.done = !!done;
+    }
+    t.updatedAt = new Date().toISOString();
+    touch();
+    return t;
+  }
+
+  function toggleOn(id, iso) {
+    const t = findTask(id);
+    if (!t) return null;
+    return setDoneOn(id, iso, !isDoneOn(t, iso));
   }
 
   function deleteTask(id) {
@@ -431,14 +562,14 @@
   }
 
   /**
-   * 다른 날/언젠가로 옮깁니다.
-   * target: { date: 'YYYY-MM-DD' } 또는 { someday: 'together'|'place'|'memo' }
+   * 다른 날/메모로 옮깁니다.
+   * target: { date: 'YYYY-MM-DD' } 또는 { someday: 'memo' }
    * beforeId: 그 칸에서 이 할 일 앞에 놓기 (없으면 맨 뒤)
    */
   function moveTask(id, target, beforeId) {
     const t = findTask(id);
     if (!t) return null;
-    const targetKey = target.date ? 'day:' + target.date : 'someday:' + (target.someday || 'together');
+    const targetKey = target.date ? 'day:' + target.date : 'someday:memo';
 
     const others = listFor(targetKey).filter(x => x.id !== id);
     let order;
@@ -451,8 +582,15 @@
       order = others.length ? others[others.length - 1].order + 1 : 1;
     }
 
-    if (target.date) { t.date = target.date; t.someday = null; }
-    else { t.date = null; t.someday = target.someday || 'together'; }
+    if (target.date) {
+      t.date = target.date;
+      t.someday = null;
+    } else {
+      t.date = null;
+      t.someday = 'memo';
+      t.routine = null;            // 메모로 가면 반복은 풀립니다
+      t.completedDates = [];
+    }
     t.order = order;
     t.updatedAt = new Date().toISOString();
     touch();
@@ -530,6 +668,8 @@
     addTask: addTask,
     updateTask: updateTask,
     toggleTask: toggleTask,
+    toggleOn: toggleOn,
+    setDoneOn: setDoneOn,
     deleteTask: deleteTask,
     restoreTask: restoreTask,
     moveTask: moveTask,
@@ -544,15 +684,25 @@
     listFor: listFor,
     containerKey: containerKey,
     buildSample: buildSample,
+    occursOn: occursOn,
+    isDoneOn: isDoneOn,
+    tasksOn: tasksOn,
+    memoList: memoList,
     util: {
       todayISO: todayISO,
       toISO: toISO,
       parseISO: parseISO,
+      isISO: isISO,
       addDaysISO: addDaysISO,
+      addMonthsISO: addMonthsISO,
       diffDays: diffDays,
       startOfWeek: startOfWeek,
+      startOfMonth: startOfMonth,
+      daysInMonth: daysInMonth,
       uid: uid,
     },
     SOMEDAY_KEYS: SOMEDAY_KEYS,
+    WHO: WHO,
+    ROUTINE_TYPES: ROUTINE_TYPES,
   };
 })();

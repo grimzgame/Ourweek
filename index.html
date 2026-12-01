@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=5" />
 <title>우리의 주간</title>
-<meta name="description" content="둘만 쓰는 심플한 주간 플래너" />
-<meta name="theme-color" content="#FAF9F6" />
+<meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
+<meta name="theme-color" content="#FFFFFF" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -28,11 +28,16 @@
     </div>
 
     <div class="tb-center">
-      <button class="nav-btn" id="prevWeek" type="button" aria-label="이전 주">‹</button>
-      <button class="month-label" id="monthLabel" type="button" title="이번 주로">2026년 12월</button>
-      <button class="nav-btn" id="nextWeek" type="button" aria-label="다음 주">›</button>
+      <button class="nav-btn" id="prevWeek" type="button" aria-label="이전">‹</button>
+      <button class="month-label" id="monthLabel" type="button" title="이번 주/이번 달로">2026년 12월</button>
+      <button class="nav-btn" id="nextWeek" type="button" aria-label="다음">›</button>
       <span class="tb-sep" aria-hidden="true"></span>
       <button class="today-btn" id="todayBtn" type="button">오늘</button>
+    </div>
+
+    <div class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 방식">
+      <button type="button" role="tab" data-view="week" aria-selected="true">주간</button>
+      <button type="button" role="tab" data-view="month" aria-selected="false">월간</button>
     </div>
 
     <div class="filters" id="filters" role="group" aria-label="사람 필터"></div>
@@ -63,12 +68,23 @@
   <main class="main">
     <section class="week" id="week" aria-label="주간 플래너"></section>
 
-    <section class="someday-wrap" aria-label="언젠가">
-      <div class="section-head">
-        <h2 class="section-title">언젠가</h2>
-        <span class="section-sub">날짜 없이 담아두고, 때가 되면 위로 끌어다 놓기</span>
+    <section class="month" id="month" hidden aria-label="월간 플래너">
+      <div class="month-weekdays" id="monthWeekdays"></div>
+      <div class="month-grid" id="monthGrid"></div>
+      <p class="month-hint" id="monthHint">날짜를 누르면 그날 일정을 확인하고 바로 추가할 수 있어요</p>
+    </section>
+
+    <section class="memo-wrap" id="memoWrap" aria-label="메모">
+      <div class="memo-head">
+        <h2 class="memo-title">
+          <svg class="memo-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11.2 2.3l2.5 2.5-8.1 8.1-3.2.7.7-3.2z"/><path d="M9.6 3.9l2.5 2.5"/>
+          </svg>
+          메모
+        </h2>
+        <span class="memo-sub">날짜 없이 적어두는 생각 · 버킷리스트</span>
       </div>
-      <div class="someday" id="someday"></div>
+      <div class="memo-panel" id="memo"></div>
     </section>
 
     <p class="hint">
@@ -94,11 +110,31 @@
 
     <div class="field field-row">
       <span class="field-label">누구</span>
-      <div class="seg" id="sheetWho" role="group" aria-label="담당">
-        <button type="button" data-who="kevin">케빈</button>
+      <div class="seg seg-who" id="sheetWho" role="group" aria-label="담당">
+        <button type="button" data-who="byeongcheon">병천</button>
         <button type="button" data-who="heechan">희찬</button>
         <button type="button" data-who="both">같이</button>
       </div>
+    </div>
+
+    <div class="field field-col">
+      <div class="field-label-row">
+        <span class="field-label">루틴</span>
+        <label class="switch switch-routine">
+          <input type="checkbox" id="sheetRoutine" />
+          <span class="switch-track"><span class="switch-knob"></span></span>
+          <span class="switch-text">루틴으로 반복</span>
+        </label>
+      </div>
+      <div class="routine-box" id="routineBox" hidden>
+        <p class="routine-ask">얼마마다 반복할까요?</p>
+        <div class="seg seg-routine" id="routineFreq" role="group" aria-label="반복 주기">
+          <button type="button" data-freq="weekly">매주</button>
+          <button type="button" data-freq="monthly">매달</button>
+        </div>
+        <p class="routine-hint" id="routineHint"></p>
+      </div>
+      <p class="color-hint" id="colorHint"></p>
     </div>
 
     <div class="field field-col">
@@ -123,7 +159,7 @@
           <span>날짜</span>
           <input id="quickDate" type="date" aria-label="날짜로 옮기기" />
         </label>
-        <button class="quick-btn" data-move="someday" type="button">언젠가로</button>
+        <button class="quick-btn" data-move="someday" type="button">메모로</button>
       </div>
       <p class="quick-hint" id="quickHint"></p>
     </div>
@@ -132,6 +168,31 @@
   <div class="sheet-foot">
     <span class="sheet-meta" id="sheetMeta"></span>
     <button class="danger-btn" id="sheetDelete" type="button">삭제</button>
+  </div>
+</section>
+
+<!-- 날짜 패널 (월간 뷰에서 날짜를 눌렀을 때) -->
+<div class="backdrop" id="dayBackdrop" hidden></div>
+<section class="sheet sheet-day" id="daySheet" role="dialog" aria-modal="true" aria-labelledby="daySheetTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-top">
+    <div class="day-sheet-head">
+      <h2 class="sheet-title-static" id="daySheetTitle">12월 1일 (화)</h2>
+      <span class="day-sheet-sub" id="daySheetSub"></span>
+    </div>
+    <button class="icon-btn sheet-close" id="daySheetClose" type="button" aria-label="닫기">×</button>
+  </div>
+  <div class="sheet-body">
+    <ul class="day-sheet-list" id="daySheetList"></ul>
+    <div class="day-add">
+      <input class="field-input" id="dayAddInput" type="text" placeholder="이 날 할 일 적고 Enter" maxlength="120" autocomplete="off" />
+      <button class="ghost-btn" id="dayAddBtn" type="button">추가</button>
+    </div>
+    <p class="day-add-hint" id="dayAddHint"></p>
+  </div>
+  <div class="sheet-foot">
+    <span class="sheet-meta" id="daySheetMeta"></span>
+    <button class="ghost-btn" id="dayGotoWeek" type="button">이 주 주간으로 보기</button>
   </div>
 </section>
 
@@ -177,6 +238,11 @@
     </div>
 
     <div class="field field-col">
+      <span class="field-label">색상</span>
+      <div class="legend" id="colorLegend"></div>
+    </div>
+
+    <div class="field field-col">
       <span class="field-label">동기화</span>
       <div class="sync-card">
         <div class="sync-card-head">
@@ -219,7 +285,7 @@
 <div class="gate" id="authGate" hidden>
   <div class="gate-card">
     <div class="gate-mark" aria-hidden="true">
-      <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#26241F" stroke-width="1.6" stroke-linecap="round">
+      <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="#111827" stroke-width="1.6" stroke-linecap="round">
         <rect x="7" y="10" width="34" height="31" rx="5"/>
         <path d="M7 19h34M16 6v7M32 6v7"/>
         <path d="M15 27h7M15 33h12" stroke-width="1.8"/>
