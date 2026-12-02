@@ -1,0 +1,846 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  홈 화면 월 달력 위젯 — 글씨를 진짜 글자(TextView)로 그리는 판.
+
+  v24 는 달력 전체를 Bitmap 한 장으로 그려 ImageView 에 넣었습니다. RemoteViews 는
+  Bitmap 을 바인더(1MB)에 실어 보내야 해서 4×4 칸(≈330×340dp)에 447×447px 밖에 못 그렸고,
+  그 그림을 홈 화면이 3배로 늘려 붙이는 바람에 글씨가 작고 뭉개져 보였습니다.
+
+  v25 는 한 날짜 칸 = TextView 하나입니다 (칸 안의 날짜 + 일정 두 줄은 SpannableStringBuilder).
+  뷰 개수는 62개(머리글 2 · 선 1 · 요일 7 · 6줄×7칸 42 · 줄 6 · 안내 1 + 뿌리 3), 깊이는 3단입니다.
+  v23 이 실패한 399뷰·5~6단과는 다른 무게라 삼성 OneUI 에서도 그대로 올라갑니다.
+  글씨는 런처가 실제 해상도로 그리므로 확대해도 선명합니다.
+
+  칸 구분선은 뷰를 더 놓지 않고 칸 배경(drawable/widget_cell.xml: 왼쪽·위 선)과
+  격자 배경(drawable/widget_grid_box.xml: 오른쪽·아래 선)으로 그립니다.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:orientation="vertical"
+    android:paddingLeft="10dp"
+    android:paddingTop="8dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="6dp">
+
+    <!-- 머리글: 2026년 12월 (왼쪽) · 💛 D+365 (오른쪽) -->
+    <LinearLayout
+        android:id="@+id/widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_dday"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_4"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- 앱 화면과 같은 검은 가로선 -->
+    <View
+        android:id="@+id/widget_rule"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="3dp"
+        android:background="@color/ink" />
+
+    <!-- 요일 -->
+    <LinearLayout
+        android:id="@+id/widget_week"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="3dp">
+        <TextView
+            android:id="@+id/wd_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_6"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/wd_7"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 달력 칸: 한 칸 = TextView 하나 (날짜 + 일정 2줄을 Span 으로) -->
+    <LinearLayout
+        android:id="@+id/widget_grid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_grid_box"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/row_1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_1_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_1_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_2_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_2_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_3"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_3_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_3_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_4"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_4_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_4_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_5"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_5_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_5_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/row_6"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/cell_6_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+                <TextView
+                    android:id="@+id/cell_6_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/widget_cell"
+                    android:ellipsize="end"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="3"
+                    android:paddingLeft="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingRight="1dp"
+                    android:textColor="@color/widget_ink_2"
+                    android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 아직 한 번도 일정을 받지 못했을 때 (최초 설치 직후) -->
+    <TextView
+        android:id="@+id/widget_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:paddingTop="2dp"
+        android:text="@string/widget_empty_hint"
+        android:textColor="@color/widget_ink_4"
+        android:textSize="10sp"
+        android:visibility="gone" />
+</LinearLayout>
