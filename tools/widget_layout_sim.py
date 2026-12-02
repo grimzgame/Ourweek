@@ -358,6 +358,7 @@ def bind(root, data, scale, box_w_dp, box_h_dp, transparent=True):
                             "@color/widget_heech" if e.get("w") == "heechan" else
                             "@color/widget_both")
     ids["widget_hint"].visible = not data.get("hasData", True)
+    ids["widget_hint"].text = "" if data.get("hasData", True) else "앱을 열어 일정을 불러오세요"
 
 
 def render(layout_path, data, w_dp, h_dp, scale, bg=(255, 255, 255), base=None):
