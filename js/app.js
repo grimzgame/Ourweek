@@ -33,7 +33,7 @@
   };
 
   const el = {};
-  const BUILD = '24';
+  const BUILD = '25';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -124,10 +124,12 @@
 
   /* ── 시스템 기본 생일 (매년 반복 · 저장하지 않음) ── */
   const SYSTEM_BIRTHDAYS = [
-    { month: 1, day: 21, id: 'birth-heechan', title: '🎂 희찬 생일', badge: '생일' },
-    { month: 9, day: 24, id: 'birth-kevin', title: '🎂 병천 생일', badge: '생일' },
+    { month: 1, day: 21, id: 'birth-heechan', title: '🎂 희찬 생일', short: '🎂 희찬', badge: '생일' },
+    { month: 9, day: 24, id: 'birth-kevin', title: '🎂 병천 생일', short: '🎂 병천', badge: '생일' },
   ];
 
+  /* short = 좁은 월간 달력 칸·홈 화면 위젯에서 쓰는 짧은 이름 (🎂 희찬)
+   * title 은 주간 보드와 월간 아래 일간 패널에서 그대로 🎂 희찬 생일 로 보입니다. */
   function birthdayTasks(iso) {
     if (!iso) return [];
     const d = U.parseISO(iso);
@@ -135,7 +137,7 @@
       .filter(b => d.getMonth() + 1 === b.month && d.getDate() === b.day)
       .map(b => ({
         id: b.id, virtual: true, badge: b.badge, mark: b.badge,
-        title: b.title, who: 'both'
+        title: b.title, short: b.short || b.title, who: 'both'
       }));
   }
 
@@ -179,9 +181,10 @@
     return b && typeof b.syncWidgetData === 'function' ? b : null;
   }
 
-  /** 위젯에 넣을 일정 한 줄 — 키를 짧게 써서 JSON 을 가볍게 유지합니다 */
+  /** 위젯에 넣을 일정 한 줄 — 키를 짧게 써서 JSON 을 가볍게 유지합니다
+   * 생일처럼 short 가 있는 시스템 항목은 위젯 칸에 맞게 짧은 이름(🎂 희찬)으로 넘깁니다. */
   function widgetEntry(t, iso) {
-    const title = String((t && t.title) || '').trim();
+    const title = String((t && (t.short || t.title)) || '').trim();
     if (!title) return null;
     return {
       t: title.slice(0, 40),
@@ -572,7 +575,7 @@
       }
       node.textContent = chars.slice(0, Math.max(1, lo)).join('');
       const chip = node.closest('.chip');
-      if (chip) chip.title = full;
+      if (chip) chip.title = chip.title || full;
     });
   }
 
@@ -606,10 +609,12 @@
       if (holiday) cls.push('is-holiday');
       if (photo) cls.push('has-photo');
 
+      // 월간 칸은 좁아서 생일은 '🎂 희찬' 처럼 짧게 (마우스를 올리면 전체 문구)
       const chips = all.slice(0, max).map(t =>
         '<span class="chip' + (t.virtual ? ' chip-anniv' : '') + '" data-who="' + t.who + '" data-routine="' + (t.routine ? 'routine' : 'normal') + '"' +
-        ' data-done="' + S.isDoneOn(t, iso) + '">' +
-        '<span class="chip-text">' + esc(t.title) + '</span></span>').join('');
+        ' data-done="' + S.isDoneOn(t, iso) + '"' +
+        (t.short && t.short !== t.title ? ' title="' + esc(t.title) + '"' : '') + '>' +
+        '<span class="chip-text">' + esc(t.short || t.title) + '</span></span>').join('');
       const more = all.length > max ? '<span class="chip-more">+' + (all.length - max) + '</span>' : '';
 
       return '<button class="' + cls.join(' ') + '" type="button" data-month-day="' + iso + '"' +
