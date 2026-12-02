@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
 import app.ourplanesss.ourweek.MainActivity
+import app.ourplanesss.ourweek.OpenTab
 import app.ourplanesss.ourweek.R
 
 /**
@@ -73,7 +74,7 @@ class MonthWidgetProvider : AppWidgetProvider() {
             return try {
                 val data = WidgetStore.load(context)
                 WidgetViews.build(context, data).apply {
-                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OPEN_TAB_MONTH))
+                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "위젯을 그리지 못해 안내만 표시합니다", e)
@@ -81,7 +82,7 @@ class MonthWidgetProvider : AppWidgetProvider() {
                     RemoteViews(context.packageName, R.layout.widget_fallback).apply {
                         setOnClickPendingIntent(
                             R.id.widget_fallback_root,
-                            openAppIntent(context, OPEN_TAB_MONTH)
+                            openAppIntent(context, OpenTab.MONTH)
                         )
                     }
                 } catch (inner: Exception) {
@@ -94,20 +95,18 @@ class MonthWidgetProvider : AppWidgetProvider() {
          * 위젯을 누르면 앱이 바로 열립니다 (이미 열려 있으면 그 화면으로).
          * [tab] 을 주면 앱이 그 화면(월간)부터 보여 줍니다.
          */
-        fun openAppIntent(context: Context, tab: String? = null): PendingIntent {
+        fun openAppIntent(context: Context, tab: String? = OpenTab.MONTH): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
                 addCategory(Intent.CATEGORY_LAUNCHER)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                if (tab != null) putExtra(MainActivity.EXTRA_OPEN_TAB, tab)
+                if (tab != null) putExtra(OpenTab.EXTRA, tab)
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             // 탭마다 다른 PendingIntent 가 되도록 requestCode 를 나눕니다
-            val requestCode = if (tab == OPEN_TAB_MONTH) 1 else 0
+            val requestCode = if (tab == OpenTab.MONTH) 1 else 0
             return PendingIntent.getActivity(context, requestCode, intent, flags)
         }
     }
 }
 
-/** 앱을 열 때 보여 줄 화면 이름 (MainActivity.EXTRA_OPEN_TAB) */
-const val OPEN_TAB_MONTH = "month"

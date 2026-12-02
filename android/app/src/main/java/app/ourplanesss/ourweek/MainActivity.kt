@@ -31,7 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
  *    웹 쪽(js/store.js)은 앱 안에서는 팝업 대신 페이지 이동(signInWithRedirect)으로 로그인합니다.
  *    팝업 WebView 는 다른 팝업(window.open)을 위해 남겨 둡니다.
  *  · 위젯: OurweekBridge 를 넣어 웹 앱이 일정 JSON 을 넘기면 홈 화면 위젯을 다시 그립니다.
- *    홈 화면 달력 위젯을 누르면 [EXTRA_OPEN_TAB]="month" 로 열려 **월간** 화면부터 보여 줍니다
+ *    홈 화면 달력 위젯을 누르면 [OpenTab.EXTRA]="month" 로 열려 **월간** 화면부터 보여 줍니다
  *    (앱 아이콘으로 열면 예전처럼 주간 화면).
  *  · 사진: 앱에서 사진을 고를 수 있게 파일 선택창을 연결합니다.
  */
@@ -101,22 +101,19 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getStringExtra(EXTRA_OPEN_TAB) == TAB_MONTH) openTab(TAB_MONTH)
+        openTab(intent.getStringExtra(OpenTab.EXTRA))
     }
 
     /** 위젯이 월간을 원하면 처음부터 월간으로 열고, 그 밖에는 주간(기본)으로 엽니다. */
-    private fun startUrl(intent: Intent?): String {
-        val tab = intent?.getStringExtra(EXTRA_OPEN_TAB)
-        if (tab == TAB_MONTH) return BuildConfig.WEB_START_URL + "/?view=month"
-        return BuildConfig.WEB_START_URL
-    }
+    private fun startUrl(intent: Intent?): String =
+        OpenTab.urlFor(BuildConfig.WEB_START_URL, intent?.getStringExtra(OpenTab.EXTRA))
 
     /**
      * 화면을 새로 부르지 않고 지금 열린 웹 앱의 탭만 바꿉니다.
      * 웹 쪽에 아직 그 도우미가 없으면(구버전 캐시) 주소로 다시 엽니다.
      */
-    private fun openTab(tab: String) {
-        if (tab != TAB_MONTH) return
+    private fun openTab(tab: String?) {
+        if (!OpenTab.isKnown(tab)) return
         webView.evaluateJavascript(
             "(function(){try{" +
                 "if(window.__planner&&typeof window.__planner.setMode==='function'){window.__planner.setMode('month');return;} " +
@@ -347,9 +344,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val BRIDGE_NAME = "OurweekBridge"
-
-        /** 위젯이 "어느 화면으로 열지" 넘겨 주는 값 (값: [TAB_MONTH]) */
-        const val EXTRA_OPEN_TAB = "app.ourplanesss.ourweek.OPEN_TAB"
-        const val TAB_MONTH = "month"
     }
 }
