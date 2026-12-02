@@ -749,7 +749,7 @@
       return '이 도메인이 Firebase에 등록되어 있지 않아요. (Authentication > Settings > 승인된 도메인)';
     if (code.indexOf('network-request-failed') >= 0) return '인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
     if (code.indexOf('disallowed-useragent') >= 0 || code.indexOf('access-denied') >= 0)
-      return '구글이 이 앱의 로그인 창을 막았어요. 휴대폰 Chrome에서 ourplanesss.web.app 을 열어 로그인해 주세요.';
+      return '앱 안의 로그인 창을 구글이 막았어요. 잠시 뒤 다시 시도해 주세요.';
     return '로그인에 실패했어요: ' + (e && e.message ? e.message : code);
   }
 

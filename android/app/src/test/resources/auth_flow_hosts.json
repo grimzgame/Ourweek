@@ -1,0 +1,24 @@
+{
+  "_note": "구글 로그인 흐름에서 실제로 지나가는 호스트 목록. HostPolicyTest(앱)와 tests/test_auth_hosts.py(라이브)가 함께 읽습니다. inApp=false 는 WebView 밖(크롬)으로 보내야 하는 주소입니다.",
+  "hosts": [
+    { "host": "ourplanesss.firebaseapp.com", "inApp": true, "why": "앱 시작 주소이자 파이어베이스 로그인 처리 페이지(/__/auth/handler)" },
+    { "host": "ourplanesss.web.app", "inApp": true, "why": "같은 앱의 다른 주소" },
+    { "host": "accounts.google.com", "inApp": true, "why": "구글 로그인·2단계 인증" },
+    { "host": "accounts.google.co.kr", "inApp": true, "why": "한국 구글 계정 도메인 (google.com 으로 302 하지만 먼저 거칠 수 있음)" },
+    { "host": "accounts.google.co.jp", "inApp": true, "why": "국가 도메인" },
+    { "host": "www.google.com", "inApp": true, "why": "구글 계정 부속 페이지" },
+    { "host": "myaccount.google.com", "inApp": true, "why": "2단계 인증 중 계정 설정으로 이동" },
+    { "host": "accounts.youtube.com", "inApp": true, "why": "CheckConnection(아이프레임)·SetSID(2단계 인증 직후) — 외부로 넘기면 400 malformed" },
+    { "host": "ssl.gstatic.com", "inApp": true, "why": "로그인 화면 스크립트" },
+    { "host": "www.gstatic.com", "inApp": true, "why": "파이어베이스 SDK" },
+    { "host": "www.googleapis.com", "inApp": true, "why": "identitytoolkit 등" },
+    { "host": "lh3.googleusercontent.com", "inApp": true, "why": "프로필 사진" },
+    { "host": "google.com.evil.com", "inApp": false, "why": "위장 도메인" },
+    { "host": "evilgoogle.com", "inApp": false, "why": "위장 도메인" },
+    { "host": "google.security-check.ru", "inApp": false, "why": "위장 도메인" },
+    { "host": "notfirebaseapp.com", "inApp": false, "why": "위장 도메인" },
+    { "host": "evil.web.app.attacker.com", "inApp": false, "why": "위장 도메인" },
+    { "host": "naver.com", "inApp": false, "why": "바깥 링크" },
+    { "host": "www.youtube.com", "inApp": true, "why": "계정 계열(세션 동기화)" }
+  ]
+}

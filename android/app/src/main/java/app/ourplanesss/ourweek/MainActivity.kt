@@ -40,6 +40,15 @@ class MainActivity : ComponentActivity() {
     private var popupDialog: Dialog? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
+    /**
+     * 구글 로그인 흐름이 진행 중인가.
+     *
+     * 켜져 있는 동안에는 http(s) 주소를 절대 외부 브라우저로 넘기지 않습니다. 로그인은
+     * WebView 안의 세션(쿠키·POST state)으로 이어지는데, 중간 주소를 크롬으로 넘기면
+     * 그 세션이 끊겨 구글이 400 malformed 를 띄웁니다(2단계 인증 직후 SetSID 이동에서 발생).
+     */
+    private var authFlowActive = false
+
     private val fileChooser: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = fileCallback
@@ -126,7 +135,7 @@ class MainActivity : ComponentActivity() {
     private fun appWebViewClient(): WebViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url ?: return false
-            return handleUrl(url)
+            return handleUrl(url, request.isForMainFrame)
         }
 
         @Suppress("DEPRECATION")
@@ -135,7 +144,12 @@ class MainActivity : ComponentActivity() {
             return handleUrl(uri)
         }
 
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            trackAuthFlow(url)
+        }
+
         override fun onPageFinished(view: WebView, url: String?) {
+            trackAuthFlow(url)
             // 로그인 화면(구글)에서는 아무것도 넣지 않고, 우리 앱 화면에서만 위젯을 갱신합니다.
             if (url == null || !isBackToApp(url)) return
             // 위젯이 비어 있는 채로 남지 않게, 화면이 뜰 때마다 한 번 알려 줍니다.
@@ -147,20 +161,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /** 앱·로그인 도메인은 WebView 안에서, 그 밖의 링크는 브라우저로 넘깁니다. */
-    private fun handleUrl(uri: Uri): Boolean {
+    private fun handleUrl(uri: Uri, isMainFrame: Boolean = true): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme != "http" && scheme != "https") return openExternally(uri)
         val host = uri.host?.lowercase() ?: return false
-        return if (isInAppHost(host)) false else openExternally(uri)
+        // 화면에 박힌 아이프레임(구글의 CheckConnection 같은 것)은 밖으로 열지 않습니다.
+        // 작은 창 하나 때문에 크롬이 떠서 로그인 흐름이 끊기는 일을 막습니다.
+        if (!isMainFrame) return false
+        // 로그인 중에는 무조건 WebView 안에서 이어 갑니다 (외부로 넘기면 로그인이 깨집니다)
+        if (authFlowActive) return false
+        return if (HostPolicy.isInApp(host)) false else openExternally(uri)
     }
 
-    private fun isInAppHost(host: String): Boolean =
-        host.endsWith("ourplanesss.web.app") ||
-            host.endsWith("ourplanesss.firebaseapp.com") ||
-            host.endsWith("google.com") ||          // 계정 선택·로그인
-            host.endsWith("gstatic.com") ||
-            host.endsWith("googleapis.com") ||
-            host.endsWith("firebaseapp.com")
+    /** 로그인 흐름 진입/종료를 따라가며 [authFlowActive] 를 맞춥니다. */
+    private fun trackAuthFlow(url: String?) {
+        if (url == null) return
+        if (HostPolicy.isBackToApp(url)) {
+            authFlowActive = false
+            return
+        }
+        if (HostPolicy.isAuthFlowStart(url)) authFlowActive = true
+    }
 
     private fun openExternally(uri: Uri): Boolean {
         return try {
@@ -188,10 +209,11 @@ class MainActivity : ComponentActivity() {
             popup.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
-                    return uri != null && handleUrl(uri)
+                    return uri != null && handleUrl(uri, request.isForMainFrame)
                 }
 
                 override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                    trackAuthFlow(url)
                     // 로그인이 끝나 우리 앱으로 돌아오면 팝업을 닫고 본 화면을 새로 그립니다.
                     if (url != null && isBackToApp(url)) {
                         closePopup()
@@ -248,8 +270,7 @@ class MainActivity : ComponentActivity() {
         ): Boolean = showFileChooser(callback, params)
     }
 
-    private fun isBackToApp(url: String): Boolean =
-        url.startsWith("https://ourplanesss.web.app") || url.startsWith("https://ourplanesss.firebaseapp.com")
+    private fun isBackToApp(url: String): Boolean = HostPolicy.isBackToApp(url)
 
     private fun showFileChooser(
         callback: ValueCallback<Array<Uri>>?,
