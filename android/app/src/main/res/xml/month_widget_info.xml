@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  홈 화면 달력 위젯 정보.
+
+  minWidth/minHeight 는 '이 위젯이 차지하는 최소 크기'입니다. 삼성 OneUI 는 이 값을
+  위젯 뷰의 기본 크기로 쓰면서, 홈 화면 칸(4×4)은 그보다 크게 잡아 주는 경우가 있어
+  250dp 로 두면 달력이 칸의 3/4 만 차지하고 나머지가 비어 보였습니다. 그래서 4×4 칸에
+  맞는 크기(310×330dp)로 올려, 처음 놓았을 때부터 칸을 꽉 채우게 합니다.
+  (배치는 targetCellWidth/targetCellHeight=4 가 정합니다.)
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_month"
     android:previewImage="@drawable/widget_preview"
-    android:minWidth="250dp"
-    android:minHeight="250dp"
+    android:minWidth="310dp"
+    android:minHeight="330dp"
     android:minResizeWidth="180dp"
     android:minResizeHeight="180dp"
     android:maxResizeWidth="420dp"

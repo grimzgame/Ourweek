@@ -15,8 +15,8 @@ import app.ourplanesss.ourweek.R
 /**
  * 월 달력 홈 화면 위젯.
  *  - 웹 앱이 일정을 넘겨 주면(OurweekBridge) 바로 다시 그립니다.
- *  - 크기를 바꾸면 그 크기에 맞춰 다시 그립니다.
- *  - 위젯 아무 곳이나 누르면 앱(MainActivity)이 열립니다.
+ *  - 크기가 바뀌면 그 크기에서 다시 조립합니다.
+ *  - 위젯 아무 곳이나 누르면 앱이 열리면서 **월간** 화면이 뜹니다.
  */
 class MonthWidgetProvider : AppWidgetProvider() {
 
@@ -46,8 +46,6 @@ class MonthWidgetProvider : AppWidgetProvider() {
     companion object {
         private const val TAG = "OurweekWidget"
         const val ACTION_REFRESH = "app.ourplanesss.ourweek.WIDGET_REFRESH"
-        private const val DEFAULT_WIDTH_DP = 250
-        private const val DEFAULT_HEIGHT_DP = 250
 
         /** 홈 화면에 놓인 위젯 전부를 다시 그립니다 (웹 앱에서 일정이 바뀔 때). */
         fun updateAll(context: Context) {
@@ -62,7 +60,7 @@ class MonthWidgetProvider : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
-            val views = buildViews(context, manager, appWidgetId) ?: return
+            val views = buildViews(context) ?: return
             try {
                 manager.updateAppWidget(appWidgetId, views)
             } catch (e: Exception) {
@@ -70,31 +68,21 @@ class MonthWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** 위젯 한 장의 RemoteViews — 그리다 실패하면 누를 수 있는 안내 카드로 대신합니다. */
-        private fun buildViews(context: Context, manager: AppWidgetManager, appWidgetId: Int): RemoteViews? {
+        /** 위젯 한 장의 RemoteViews — 조립하다 실패하면 누를 수 있는 안내 카드로 대신합니다. */
+        private fun buildViews(context: Context): RemoteViews? {
             return try {
-                val options: Bundle? = try {
-                    manager.getAppWidgetOptions(appWidgetId)
-                } catch (e: Exception) {
-                    null
-                }
-                var widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
-                var heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
-                if (widthDp < 100) widthDp = DEFAULT_WIDTH_DP
-                if (heightDp < 100) heightDp = DEFAULT_HEIGHT_DP
-
                 val data = WidgetStore.load(context)
-                val bitmap = WidgetRenderer.render(context, data, widthDp, heightDp)
-
-                RemoteViews(context.packageName, R.layout.widget_month).apply {
-                    setImageViewBitmap(R.id.widget_image, bitmap)
-                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
+                WidgetViews.build(context, data).apply {
+                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OPEN_TAB_MONTH))
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "위젯을 그리지 못해 안내만 표시합니다", e)
                 try {
                     RemoteViews(context.packageName, R.layout.widget_fallback).apply {
-                        setOnClickPendingIntent(R.id.widget_fallback_root, openAppIntent(context))
+                        setOnClickPendingIntent(
+                            R.id.widget_fallback_root,
+                            openAppIntent(context, OPEN_TAB_MONTH)
+                        )
                     }
                 } catch (inner: Exception) {
                     null
@@ -102,15 +90,24 @@ class MonthWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** 위젯을 누르면 앱이 바로 열립니다 (이미 열려 있으면 그 화면으로). */
-        fun openAppIntent(context: Context): PendingIntent {
+        /**
+         * 위젯을 누르면 앱이 바로 열립니다 (이미 열려 있으면 그 화면으로).
+         * [tab] 을 주면 앱이 그 화면(월간)부터 보여 줍니다.
+         */
+        fun openAppIntent(context: Context, tab: String? = null): PendingIntent {
             val intent = Intent(context, MainActivity::class.java).apply {
                 action = Intent.ACTION_MAIN
                 addCategory(Intent.CATEGORY_LAUNCHER)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (tab != null) putExtra(MainActivity.EXTRA_OPEN_TAB, tab)
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            return PendingIntent.getActivity(context, 0, intent, flags)
+            // 탭마다 다른 PendingIntent 가 되도록 requestCode 를 나눕니다
+            val requestCode = if (tab == OPEN_TAB_MONTH) 1 else 0
+            return PendingIntent.getActivity(context, requestCode, intent, flags)
         }
     }
 }
+
+/** 앱을 열 때 보여 줄 화면 이름 (MainActivity.EXTRA_OPEN_TAB) */
+const val OPEN_TAB_MONTH = "month"

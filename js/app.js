@@ -33,7 +33,7 @@
   };
 
   const el = {};
-  const BUILD = '22';
+  const BUILD = '23';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -2482,10 +2482,21 @@
     S.subscribe(render);
     S.init();
     try {
-      const q = new URLSearchParams(location.search).get('view');
+      const params = new URLSearchParams(location.search);
+      // 앱 위젯은 ?view=month 로, 그 밖의 링크는 ?tab=month 로도 열 수 있습니다
+      const q = params.get('view') || params.get('tab');
       if (q === 'month') view.mode = 'month';
       else if (q === 'album') view.mode = 'album';
       else if (q === 'week') view.mode = 'week';
+      // 한 번 읽었으면 주소에서 지워, 새로 고쳐도 보던 화면 그대로 두게 합니다
+      if (params.has('view') || params.has('tab')) {
+        try {
+          params.delete('view');
+          params.delete('tab');
+          const qs = params.toString();
+          history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+        } catch (e) { /* 무시 */ }
+      }
       if (view.mode === 'month') view.dayIso = U.todayISO();
     } catch (e) { /* 무시 */ }
     view.anchor = U.startOfWeek(U.todayISO(), S.get().settings.weekStart);
@@ -2502,6 +2513,8 @@
       openAddSheet: openAddSheet,
       saveNewSheet: saveNewSheet,
       setMode: setMode,
+      // 안드로이드 위젯을 눌러 들어왔을 때 (MainActivity.openTab)
+      openMonth: function () { setMode('month'); },
       selectDay: selectDay,
       dayList: dayList,
       monthCells: monthCells,

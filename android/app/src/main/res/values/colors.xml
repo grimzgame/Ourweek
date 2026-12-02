@@ -3,4 +3,17 @@
     <color name="white">#FFFFFFFF</color>
     <color name="ink">#FF111827</color>
     <color name="ink_4">#FF9CA3AF</color>
+
+    <!-- 홈 화면 위젯 (앱 화면과 같은 색) -->
+    <color name="widget_ink_2">#FF374151</color>
+    <color name="widget_ink_3">#FF6B7280</color>
+    <color name="widget_ink_4">#FF9CA3AF</color>
+    <color name="widget_sat">#FF1D4ED8</color>
+    <color name="widget_sun">#FFB91C1C</color>
+    <color name="widget_kevin">#FF15803D</color>
+    <color name="widget_heech">#FF1D4ED8</color>
+    <color name="widget_both">#FFBE185D</color>
+    <color name="widget_anniv">#FFF59E0B</color>
+    <!-- 배경이 투명하므로 칸 구분선은 살짝 비치는 회색으로 -->
+    <color name="widget_line">#1F000000</color>
 </resources>

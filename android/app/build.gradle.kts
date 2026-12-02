@@ -11,9 +11,9 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "22.0"
-        // 웹(우리의 주간) 빌드와 같은 번호를 씁니다 — index.html 의 app-build=22
+        versionCode = 23
+        versionName = "23.0"
+        // 웹(우리의 주간) 빌드와 같은 번호를 씁니다 — index.html 의 app-build=23
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,
