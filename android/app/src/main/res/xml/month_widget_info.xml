@@ -4,13 +4,12 @@
 
   v22 와 같은 안전한 값으로 되돌렸습니다 (이 값으로 4×4 칸에 100% 추가·표시됐습니다).
   v23 에서 310×330dp 로 올렸더니 삼성 OneUI 가 "위젯을 추가할 수 없습니다"로 거부했습니다.
-  v25 에서도 이 값을 그대로 유지합니다 — 삼성 OneUI 에서 100% 추가되는 것이 확인된 값입니다.
-  칸 배치는 targetCellWidth/targetCellHeight(4×4) 가 정하고, 글자 크기·일정 줄 수는
-  MonthWidgetProvider 가 지금 칸 크기를 읽어 WidgetPlan 이 계산합니다.
+  칸 배치는 targetCellWidth/targetCellHeight(4×4) 가 정하고, 실제 그리는 크기는
+  MonthWidgetProvider 가 지금 칸 크기를 읽어 Bitmap 에 반영합니다.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
-    android:initialLayout="@layout/widget_month_text"
+    android:initialLayout="@layout/widget_month"
     android:previewImage="@drawable/widget_preview"
     android:minWidth="250dp"
     android:minHeight="250dp"

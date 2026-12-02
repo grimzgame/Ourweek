@@ -17,12 +17,11 @@ import app.ourplanesss.ourweek.R
 /**
  * 월 달력 홈 화면 위젯.
  *  - 웹 앱이 일정을 넘겨 주면(OurweekBridge) 바로 다시 그립니다.
- *  - 크기를 바꾸면 그 크기에 맞춰 글자 크기·일정 줄 수를 다시 계산합니다.
+ *  - 크기를 바꾸면 그 크기의 비율로 Bitmap 을 다시 그립니다.
  *  - 위젯 아무 곳이나 누르면 앱이 열리면서 **월간** 화면이 뜹니다.
  *
- * 위젯은 v25 부터 **진짜 글자(TextView)** 로 그립니다([WidgetViews]) — 런처가 실제 해상도로
- * 그리므로 확대해도 선명합니다. 혹시 텍스트 위젯을 만들지 못하면 v24 의 그림(Bitmap,
- * [WidgetRenderer])으로, 그것도 안 되면 안내 카드로 물러납니다.
+ * 위젯 한 장은 [투명 FrameLayout + ImageView] 두 뷰뿐이고(WidgetRenderer 의 Bitmap),
+ * 크기는 앱 위젯 옵션에서 **지금 화면 방향의 실제 칸 크기**로 읽습니다.
  */
 class MonthWidgetProvider : AppWidgetProvider() {
 
@@ -66,25 +65,19 @@ class MonthWidgetProvider : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
-            val (widthDp, heightDp) = sizeDp(context, manager, appWidgetId)
-            val data = WidgetStore.load(context)
-
-            // ① 진짜 글자 위젯 (v25)
-            val views = try {
-                WidgetViews.build(context, data, widthDp, heightDp)
-            } catch (e: Exception) {
-                Log.w(TAG, "텍스트 위젯을 만들지 못해 그림으로 대신합니다", e)
-                bitmapViews(context, data, widthDp, heightDp, DEFAULT_PIXELS) ?: return
-            }
-
+            val views = buildViews(context, manager, appWidgetId) ?: return
             try {
                 manager.updateAppWidget(appWidgetId, views)
             } catch (e: Exception) {
-                // 런처가 이 RemoteViews 를 받아들이지 못할 때 (예: 너무 큼):
-                // v24 에서 확인된 그림 위젯으로 한 번만 다시 시도합니다.
-                Log.w(TAG, "위젯 갱신 실패, 그림 위젯으로 다시 시도합니다", e)
+                // Bitmap 이 커서 넘기지 못했을 수 있습니다 — 더 작게 그려 한 번만 다시 시도합니다
+                Log.w(TAG, "위젯 갱신 실패, 작은 그림으로 다시 시도합니다", e)
                 try {
-                    val retry = bitmapViews(context, data, widthDp, heightDp, SMALL_PIXELS) ?: return
+                    val (w, h) = sizeDp(context, manager, appWidgetId)
+                    val small = WidgetRenderer.render(context, WidgetStore.load(context), w, h, SMALL_PIXELS)
+                    val retry = RemoteViews(context.packageName, R.layout.widget_month).apply {
+                        setImageViewBitmap(R.id.widget_image, small)
+                        setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
+                    }
                     manager.updateAppWidget(appWidgetId, retry)
                 } catch (inner: Exception) {
                     Log.w(TAG, "위젯 갱신을 다시 시도했지만 실패했습니다", inner)
@@ -92,34 +85,30 @@ class MonthWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        /** v24 방식 — 달력 한 장을 Bitmap 으로 그려 ImageView 에 넣는 위젯 (비상용). */
-        private fun bitmapViews(
-            context: Context,
-            data: WidgetData,
-            widthDp: Int,
-            heightDp: Int,
-            maxPixels: Float
-        ): RemoteViews? = try {
-            val bitmap = WidgetRenderer.render(context, data, widthDp, heightDp, maxPixels)
-            RemoteViews(context.packageName, R.layout.widget_month_bitmap).apply {
-                setImageViewBitmap(R.id.widget_image, bitmap)
-                setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "그림 위젯도 만들지 못했습니다", e)
-            fallbackCard(context)
-        }
+        /** 위젯 한 장의 RemoteViews — 그리다 실패하면 누를 수 있는 안내 카드로 대신합니다. */
+        private fun buildViews(context: Context, manager: AppWidgetManager, appWidgetId: Int): RemoteViews? {
+            return try {
+                val (widthDp, heightDp) = sizeDp(context, manager, appWidgetId)
+                val data = WidgetStore.load(context)
+                val bitmap = WidgetRenderer.render(context, data, widthDp, heightDp)
 
-        /** 그것도 안 되면 누를 수 있는 안내 카드라도 보여 줍니다. */
-        private fun fallbackCard(context: Context): RemoteViews? = try {
-            RemoteViews(context.packageName, R.layout.widget_fallback).apply {
-                setOnClickPendingIntent(
-                    R.id.widget_fallback_root,
-                    openAppIntent(context, OpenTab.MONTH)
-                )
+                RemoteViews(context.packageName, R.layout.widget_month).apply {
+                    setImageViewBitmap(R.id.widget_image, bitmap)
+                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "위젯을 그리지 못해 안내만 표시합니다", e)
+                try {
+                    RemoteViews(context.packageName, R.layout.widget_fallback).apply {
+                        setOnClickPendingIntent(
+                            R.id.widget_fallback_root,
+                            openAppIntent(context, OpenTab.MONTH)
+                        )
+                    }
+                } catch (inner: Exception) {
+                    null
+                }
             }
-        } catch (e: Exception) {
-            null
         }
 
         /**
@@ -162,9 +151,6 @@ class MonthWidgetProvider : AppWidgetProvider() {
             values.firstOrNull { it >= 100 }
 
         private const val DEFAULT_WIDTH_DP = 330
-
-        /** 그림 위젯을 그릴 때의 픽셀 한도 (약 800KB — RemoteViews 바인더 한계) */
-        private const val DEFAULT_PIXELS = 200_000f
 
         /** 다시 시도할 때 쓰는 픽셀 한도 (약 360KB) */
         private const val SMALL_PIXELS = 90_000f
