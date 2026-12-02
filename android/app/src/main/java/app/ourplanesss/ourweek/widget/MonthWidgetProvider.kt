@@ -69,7 +69,19 @@ class MonthWidgetProvider : AppWidgetProvider() {
             try {
                 manager.updateAppWidget(appWidgetId, views)
             } catch (e: Exception) {
-                Log.w(TAG, "위젯 갱신 실패", e)
+                // Bitmap 이 커서 넘기지 못했을 수 있습니다 — 더 작게 그려 한 번만 다시 시도합니다
+                Log.w(TAG, "위젯 갱신 실패, 작은 그림으로 다시 시도합니다", e)
+                try {
+                    val (w, h) = sizeDp(context, manager, appWidgetId)
+                    val small = WidgetRenderer.render(context, WidgetStore.load(context), w, h, SMALL_PIXELS)
+                    val retry = RemoteViews(context.packageName, R.layout.widget_month).apply {
+                        setImageViewBitmap(R.id.widget_image, small)
+                        setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
+                    }
+                    manager.updateAppWidget(appWidgetId, retry)
+                } catch (inner: Exception) {
+                    Log.w(TAG, "위젯 갱신을 다시 시도했지만 실패했습니다", inner)
+                }
             }
         }
 
@@ -139,6 +151,9 @@ class MonthWidgetProvider : AppWidgetProvider() {
             values.firstOrNull { it >= 100 }
 
         private const val DEFAULT_WIDTH_DP = 330
+
+        /** 다시 시도할 때 쓰는 픽셀 한도 (약 360KB) */
+        private const val SMALL_PIXELS = 90_000f
 
         /**
          * 위젯을 누르면 앱이 바로 열립니다 (이미 열려 있으면 그 화면으로).

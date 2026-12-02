@@ -52,10 +52,16 @@ object WidgetRenderer {
     private val WEEK_MON = arrayOf("월", "화", "수", "목", "금", "토", "일")
     private val WEEK_SUN = arrayOf("일", "월", "화", "수", "목", "금", "토")
 
-    fun render(context: Context, data: WidgetData, widthDp: Int, heightDp: Int): Bitmap {
+    fun render(
+        context: Context,
+        data: WidgetData,
+        widthDp: Int,
+        heightDp: Int,
+        maxPixels: Float = MAX_PIXELS
+    ): Bitmap {
         val w = widthDp.coerceIn(120, 560)
         val h = heightDp.coerceIn(120, 560)
-        val scale = scaleFor(w, h)
+        val scale = scaleFor(w, h, maxPixels)
         val bitmap = Bitmap.createBitmap(
             (w * scale).toInt().coerceAtLeast(1),
             (h * scale).toInt().coerceAtLeast(1),
@@ -87,9 +93,9 @@ object WidgetRenderer {
     }
 
     /** Bitmap 이 커서 RemoteViews 로 넘길 수 없게 되는 일이 없도록 배율을 제한합니다. */
-    private fun scaleFor(widthDp: Int, heightDp: Int): Float {
-        val byPixels = sqrt(MAX_PIXELS / (widthDp.toFloat() * heightDp.toFloat()))
-        return min(2.6f, byPixels.coerceAtLeast(1.0f))
+    private fun scaleFor(widthDp: Int, heightDp: Int, maxPixels: Float): Float {
+        val byPixels = sqrt(maxPixels / (widthDp.toFloat() * heightDp.toFloat()))
+        return min(2.6f, byPixels.coerceAtLeast(0.6f))
     }
 
     private fun draw(canvas: Canvas, data: WidgetData, widthDp: Float, heightDp: Float, scale: Float) {
