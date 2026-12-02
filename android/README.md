@@ -32,9 +32,10 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 | `OurweekBridge.kt` | `window.OurweekBridge.syncWidgetData(json)` 를 받아 저장하고 위젯을 다시 그립니다 |
 | `widget/WidgetStore.kt` | 받은 JSON 을 SharedPreferences(`ourweek_widget`)에 보관 |
 | `widget/WidgetData.kt` | JSON 파싱 + 날짜 계산 (java.time 대신 Calendar — minSdk 24) |
-| `widget/WidgetRenderer.kt` | 달력 한 장을 비트맵으로 그립니다 (7×n 칸, 담당자 색 바 + 제목, 오늘 검은 원) |
+| `widget/WidgetRenderer.kt` | 달력 한 장을 **투명 배경** 비트맵으로 그립니다 (7×n 칸, 담당자 색 바 + 제목, 오늘 검은 원) |
 | `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 |
-| `res/xml/month_widget_info.xml` | 4×4 기본, 180~420dp 리사이즈 |
+| `res/xml/month_widget_info.xml` | 4×4 기본, 180~420dp 리사이즈 (minWidth/minHeight 250dp — 이 값에서 삼성 OneUI 추가가 확실히 됩니다) |
+| `res/layout/widget_month.xml` | 뷰는 딱 둘 — 투명 `FrameLayout` + `ImageView`(`match_parent`·`fitXY`) |
 
 ## 위젯이 받는 JSON (웹 → 앱)
 
@@ -59,4 +60,4 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 담당 색 바 + 짧은 제목으로 보여 주고, 칸이 낮으면 색 점만 찍습니다.
 
 `res/drawable-nodpi/widget_preview.png` 는 위젯 고르기 화면에 보이는 미리보기입니다
-(실제 렌더러와 같은 좌표로 그린 목업 — 렌더러를 고치면 함께 다시 만들어 주세요).
+(실제 렌더러를 그대로 옮긴 `tools/render_widget.py` 가 그립니다 — 렌더러를 고치면 `python3 tools/render_widget.py OUT_DIR` 로 함께 다시 만들어 주세요).
