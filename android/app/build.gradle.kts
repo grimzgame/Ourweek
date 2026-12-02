@@ -11,10 +11,16 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "20.0"
-        // 웹(우리의 주간) 빌드와 같은 번호를 씁니다 — index.html 의 app-build=20
-        buildConfigField("String", "WEB_START_URL", "\"https://ourplanesss.web.app\"")
+        versionCode = 21
+        versionName = "21.0"
+        // 웹(우리의 주간) 빌드와 같은 번호를 씁니다 — index.html 의 app-build=21
+        //
+        // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
+        // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,
+        // 앱이 같은 주소(firebaseapp.com)를 열면 로그인 결과 저장소가 같은 사이트가 되어
+        // WebView 에서도 확실히 로그인이 끝납니다. (web.app 에서 열면 서로 다른 사이트가 되어
+        // 로그인 결과가 앱 화면으로 넘어오지 않을 수 있습니다. 두 주소 모두 같은 사이트를 보여 줍니다.)
+        buildConfigField("String", "WEB_START_URL", "\"https://ourplanesss.firebaseapp.com\"")
     }
 
     buildFeatures {

@@ -24,10 +24,12 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 
 /**
- * 우리의 주간 안드로이드 앱 — ourplanesss.web.app 을 그대로 띄우는 WebView 껍데기입니다.
+ * 우리의 주간 안드로이드 앱 — ourplanesss.firebaseapp.com 을 그대로 띄우는 WebView 껍데기입니다.
  *
  *  · 구글 로그인: WebView 는 기본 UA 의 '; wv' 표시 때문에 구글에 막히므로 그 표시를 지우고,
- *    로그인 팝업(window.open)이 뜨도록 여러 창 지원 + 팝업 WebView 를 붙입니다.
+ *    로그인 화면(accounts.google.com)과 파이어베이스 로그인 처리 페이지를 WebView 안에서 엽니다.
+ *    웹 쪽(js/store.js)은 앱 안에서는 팝업 대신 페이지 이동(signInWithRedirect)으로 로그인합니다.
+ *    팝업 WebView 는 다른 팝업(window.open)을 위해 남겨 둡니다.
  *  · 위젯: OurweekBridge 를 넣어 웹 앱이 일정 JSON 을 넘기면 홈 화면 위젯을 다시 그립니다.
  *  · 사진: 앱에서 사진을 고를 수 있게 파일 선택창을 연결합니다.
  */
@@ -101,17 +103,23 @@ class MainActivity : ComponentActivity() {
         settings.setSupportMultipleWindows(true)          // 구글 로그인 팝업
         settings.javaScriptCanOpenWindowsAutomatically = true
 
-        // 구글은 WebView 기본 UA 의 '; wv' 를 보고 임베디드 브라우저로 판단해 로그인을 막습니다.
-        // 그 표시만 지워 일반 크롬에서 연 것처럼 보이게 합니다.
+        // 구글은 WebView 기본 UA 의 '; wv' 를 보고 임베디드 브라우저로 판단해 로그인을 막습니다
+        // (403 disallowed_useragent). 또 'Version/4.0' 도 WebView 표시라 함께 지워,
+        // 일반 크롬에서 연 것과 같은 UA 로 만듭니다.
         try {
-            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+            settings.userAgentString = settings.userAgentString
+                .replace("; wv", "")
+                .replace("Version/4.0 ", "")
         } catch (e: Exception) {
             // UA 를 못 읽어도 앱은 그대로 뜹니다
         }
 
+        // 로그인은 ourplanesss.firebaseapp.com(앱이 여는 주소) 안에서 시작되고 끝나므로
+        // 같은 사이트의 저장소만 쓰면 되지만, 구글 계정 페이지(accounts.google.com) 쿠키까지
+        // 확실히 오가도록 서드파티 쿠키를 켜 둡니다.
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(view, true)        // accounts.google.com 쿠키
+            setAcceptThirdPartyCookies(view, true)
         }
     }
 
@@ -128,6 +136,8 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            // 로그인 화면(구글)에서는 아무것도 넣지 않고, 우리 앱 화면에서만 위젯을 갱신합니다.
+            if (url == null || !isBackToApp(url)) return
             // 위젯이 비어 있는 채로 남지 않게, 화면이 뜰 때마다 한 번 알려 줍니다.
             view.evaluateJavascript(
                 "(function(){try{if(window.__planner&&typeof window.__planner.syncWidget==='function')window.__planner.syncWidget();}catch(e){}})();",

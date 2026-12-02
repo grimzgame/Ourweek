@@ -21,6 +21,14 @@
   const WHO_ALIAS = { byeongcheon: 'kevin' };
   const ROUTINE_TYPES = ['weekly', 'monthly'];
 
+  /* 안드로이드 앱(WebView 껍데기) 안에서 열렸는지 — 앱이 넣어 주는 다리(OurweekBridge)로 압니다.
+   * WebView 안에서는 팝업 로그인(window.open + window.opener)이 이어지지 않아
+   * 로그인 창이 빈 채로 뜨거나 아무 일도 일어나지 않습니다.
+   * 그래서 앱에서는 페이지 전체가 구글로 갔다가 돌아오는 signInWithRedirect 를 씁니다. */
+  function inAndroidApp() {
+    try { return !!window.OurweekBridge; } catch (e) { return false; }
+  }
+
   /* ── 날짜 유틸 ── */
   function pad(n) { return String(n).padStart(2, '0'); }
   function toISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -631,6 +639,8 @@
         serverTimestamp: fsMod.serverTimestamp,
         onAuthStateChanged: authMod.onAuthStateChanged,
         signInWithPopup: authMod.signInWithPopup,
+        signInWithRedirect: authMod.signInWithRedirect,
+        getRedirectResult: authMod.getRedirectResult,
         signOut: authMod.signOut,
         allowedEmails: (cfg.allowedEmails || []).map(e => String(e).trim().toLowerCase()).filter(Boolean),
         unsubDoc: null,
@@ -640,7 +650,9 @@
 
       fb.onAuthStateChanged(auth, user => {
         if (!user) {
-          state.auth = { ready: true, user: null, allowed: null, error: null };
+          // 로그인 결과를 읽다가 난 오류(예: 승인되지 않은 도메인)는 지우지 않고 남겨 둡니다.
+          // (구글에서 돌아온 직후 이 콜백이 나중에 와서 방금 뜬 안내를 지우는 일이 있습니다)
+          state.auth = { ready: true, user: null, allowed: null, error: state.auth.error || null };
           state.status = 'connecting';
           if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
           if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
@@ -668,6 +680,26 @@
         }
         startSync();
       });
+
+      /* 앱(WebView)에서는 구글 로그인 화면으로 페이지가 갔다가 돌아옵니다.
+       * 돌아온 결과를 여기서 받아야 로그인 게이트가 사라지고 일정이 열립니다.
+       * (브라우저에서 팝업으로 로그인한 경우에는 이 값이 비어 있어 그냥 지나갑니다.) */
+      try {
+        Promise.resolve(fb.getRedirectResult(auth)).then(result => {
+          if (result && result.user) {
+            state.auth.error = null;
+            emit();
+          }
+        }).catch(e => {
+          const code = String(e && e.code || '');
+          if (code === 'auth/no-auth-event' || code === 'auth/cancelled-popup-request') return;
+          console.warn('돌아온 로그인 결과를 읽지 못했습니다', e);
+          state.auth.error = signInErrorText(e);
+          emit();
+        });
+      } catch (e) {
+        console.warn('돌아온 로그인 결과를 읽지 못했습니다', e);
+      }
     } catch (e) {
       console.warn('Firebase 초기화 실패 — 로컬 모드로 동작합니다', e);
       state.mode = 'local';
@@ -706,22 +738,45 @@
     });
   }
 
+  /** 로그인 오류를 화면에 보여줄 짧은 문장으로 바꿉니다. */
+  function signInErrorText(e) {
+    const code = String(e && e.code || '');
+    if (code.indexOf('popup-closed') >= 0 || code.indexOf('cancelled') >= 0) return '로그인이 취소됐어요.';
+    if (code.indexOf('popup-blocked') >= 0) return '로그인 창이 막혔어요. 다시 한 번 눌러 주세요.';
+    if (code.indexOf('operation-not-supported') >= 0 || code.indexOf('web-storage-unsupported') >= 0)
+      return '이 화면에서는 로그인 창을 열 수 없어요. 잠시 뒤 다시 시도해 주세요.';
+    if (code.indexOf('unauthorized-domain') >= 0)
+      return '이 도메인이 Firebase에 등록되어 있지 않아요. (Authentication > Settings > 승인된 도메인)';
+    if (code.indexOf('network-request-failed') >= 0) return '인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+    if (code.indexOf('disallowed-useragent') >= 0 || code.indexOf('access-denied') >= 0)
+      return '구글이 이 앱의 로그인 창을 막았어요. 휴대폰 Chrome에서 ourplanesss.web.app 을 열어 로그인해 주세요.';
+    return '로그인에 실패했어요: ' + (e && e.message ? e.message : code);
+  }
+
+  /** 로그인 — 앱(WebView)에서는 페이지 이동(리다이렉트), 브라우저에서는 팝업. */
   async function signIn() {
     if (!fb) return;
     state.auth.error = null;
+
+    if (inAndroidApp() && typeof fb.signInWithRedirect === 'function') {
+      try {
+        // 구글 로그인 화면으로 페이지가 넘어갑니다. 돌아오면 위의 getRedirectResult 가
+        // 사용자를 채우고 onAuthStateChanged 가 이어서 동기화합니다.
+        await fb.signInWithRedirect(fb.auth, fb.provider);
+        return;
+      } catch (e) {
+        // 앱 안에서는 팝업이 이어지지 않으므로 다시 팝업으로 시도하지 않고 이유만 알려 줍니다.
+        console.warn('리다이렉트 로그인 실패', e);
+        state.auth.error = signInErrorText(e);
+        emit();
+        return;
+      }
+    }
+
     try {
       await fb.signInWithPopup(fb.auth, fb.provider);
     } catch (e) {
-      const code = String(e && e.code || '');
-      if (code.indexOf('popup-closed') >= 0 || code.indexOf('cancelled') >= 0) {
-        state.auth.error = '로그인이 취소됐어요.';
-      } else if (code.indexOf('popup-blocked') >= 0 || code.indexOf('operation-not-supported') >= 0) {
-        state.auth.error = '팝업이 막혔어요. 브라우저에서 팝업을 허용한 뒤 다시 시도해 주세요.';
-      } else if (code.indexOf('unauthorized-domain') >= 0) {
-        state.auth.error = '이 도메인이 Firebase에 등록되어 있지 않아요. (Authentication > Settings > 승인된 도메인)';
-      } else {
-        state.auth.error = '로그인에 실패했어요: ' + (e && e.message ? e.message : code);
-      }
+      state.auth.error = signInErrorText(e);
       emit();
     }
   }
