@@ -352,6 +352,12 @@
   let emiting = false;
   /* Firestore 첫 스냅샷을 받기 전에는 절대 원격을 덮어쓰지 않습니다 (샘플 데이터로 DB 가 날아가는 사고 방지) */
   let remoteLoaded = false;
+  /* 마지막으로 서버에서 확인한 일정 수 — 이 기기가 비어 있을 때 원격을 지우지 않기 위한 비교용 */
+  let lastRemoteTasks = 0;
+  /* 손으로 고친 저장인지 (일부러 다 지운 경우는 원격에 반영해야 하므로 구분합니다) */
+  let userEdited = false;
+  /* 이 기기에 남겨 두는 마지막 정상 사본 (원격이 비어 버렸을 때 복구 근거) */
+  const BACKUP_KEY = 'couple-planner.backup.v1';
 
   function emit() {
     if (emiting) return;
@@ -584,13 +590,21 @@
     }
   }
 
-  function touch() { emit(); persist(); }
+  function touch() { userEdited = true; emit(); persist(); }
 
   /* ── Firebase ── */
   async function pushRemote() {
     if (!fb || !fb.docRef) return;
     // 원격 문서를 한 번이라도 읽어오기 전의 쓰기는 버립니다.
     if (!remoteLoaded) return;
+    // 안전장치: 서버에 일정이 있는데 이 기기 상태만 비어 있고, 사용자가 직접 고친 것도 아니라면
+    // (로그인 직후 빈 화면·캐시만 있는 상태 등) 원격을 덮어쓰지 않습니다.
+    // 한 건씩 지우다 마지막까지 지운 경우는 touch() 를 거치므로 그대로 저장됩니다.
+    const taskCount = (state.data && Array.isArray(state.data.tasks)) ? state.data.tasks.length : 0;
+    if (taskCount === 0 && lastRemoteTasks > 0 && !userEdited) {
+      console.warn('빈 상태로 원격 일정을 덮어쓰지 않았습니다 (서버 ' + lastRemoteTasks + '건 유지)');
+      return;
+    }
     try {
       await fb.setDoc(fb.docRef, {
         tasks: state.data.tasks,
@@ -598,6 +612,7 @@
         updatedAt: fb.serverTimestamp(),
         updatedBy: (state.auth.user && state.auth.user.uid) || null,
       }, { merge: true });
+      userEdited = false;
     } catch (e) {
       console.warn('동기화 실패', e);
       state.status = 'error';
@@ -717,18 +732,33 @@
     emit();
     fb.unsubDoc = fb.onSnapshot(fb.docRef, snap => {
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
-      // 첫 스냅샷을 받은 뒤부터 원격 쓰기를 허용합니다.
-      remoteLoaded = true;
+      const fromCache = !!(snap.metadata && snap.metadata.fromCache);
       if (snap.exists()) {
+        // 첫 스냅샷을 받은 뒤부터 원격 쓰기를 허용합니다.
+        remoteLoaded = true;
         const remote = normalize(snap.data());
+        lastRemoteTasks = remote.tasks.length;
         state.data = remote;
         state.status = 'live';
         state.error = null;
         emit();
+        // 다음 사고에 대비해 마지막 정상 사본을 이 기기에 남겨 둡니다 (빈 사본으로는 덮지 않음).
+        if (remote.tasks.length) {
+          try {
+            localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: remote }));
+          } catch (e) { /* 저장 공간이 없으면 넘어갑니다 */ }
+        }
+      } else if (fromCache) {
+        // 캐시가 '문서 없음'이라고 답한 것은 서버 확인이 아닙니다.
+        // 이때 이 기기의 빈 상태를 올리면 서버 일정이 통째로 지워지므로, 서버 답을 기다립니다.
+        state.status = 'connecting';
+        emit();
       } else {
+        // 서버에도 문서가 없다고 확인된 경우에만, 이 기기에 실제로 쓴 일정이 있을 때만 새로 만듭니다.
+        remoteLoaded = true;
         state.status = 'live';
         emit();
-        pushRemote();
+        if (state.data && state.data.tasks.length) pushRemote();
       }
     }, err => {
       console.warn('실시간 동기화 오류', err);
@@ -785,6 +815,8 @@
     if (!fb) return;
     try { await fb.signOut(fb.auth); } catch (e) { console.warn(e); }
     remoteLoaded = false;
+    lastRemoteTasks = 0;
+    userEdited = false;
     if (fb.unsubDoc) { fb.unsubDoc(); fb.unsubDoc = null; }
     if (fb.unsubPhotos) { fb.unsubPhotos(); fb.unsubPhotos = null; }
     fb.photoMonth = null;

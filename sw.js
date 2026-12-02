@@ -6,16 +6,16 @@
  *  - 새 워커는 바로 대기열을 건너뛰고(skipWaiting) 기존 화면을 즉시 인계하며(clients.claim),
  *    옛 버전 캐시는 activate 에서 전부 지웁니다.
  */
-const VERSION = 'v21';
-const CACHE = 'ourweek-v23';   // 버전 올릴 때 여기와 index.html 의 ?v= 를 함께 올립니다
+const VERSION = 'v24';
+const CACHE = 'ourweek-v24';   // 버전 올릴 때 여기와 index.html 의 ?v= 를 함께 올립니다
 
 const SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=22',
-  './js/app.js?v=22',
-  './js/store.js?v=22',
-  './firebase-config.js?v=22',
+  './css/styles.css?v=24',
+  './js/app.js?v=24',
+  './js/store.js?v=24',
+  './firebase-config.js?v=24',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
