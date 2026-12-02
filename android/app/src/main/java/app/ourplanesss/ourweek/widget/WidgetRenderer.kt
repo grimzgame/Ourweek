@@ -106,7 +106,6 @@ object WidgetRenderer {
         val titleSize = min(14f, max(11f, cellWidth * 0.36f))
         val ddaySize = min(10f, max(8f, titleSize * 0.72f))
         val weekSize = min(10.5f, max(8.4f, cellWidth * 0.25f))
-        val daySize = min(13f, max(10f, cellWidth * 0.32f))
         val entrySize = min(9f, max(6.4f, cellWidth * 0.20f))
 
         // 기기의 오늘을 기준으로 그립니다 (저장된 데이터가 자정을 넘겨도 맞게)
@@ -200,7 +199,12 @@ object WidgetRenderer {
             canvas.drawLine(x, gridTop, x, gridBottom, linePaint)
         }
 
-        val numLineHeight = min(cellHeight * 0.46f, dp(daySize * 1.5f))
+        // 날짜 숫자는 칸 높이에도 맞춰 줄입니다 (아주 납작하게 줄인 위젯에서 오늘 원·숫자가
+        // 칸을 넘지 않도록). 보통 4×4 에서는 13dp 그대로입니다.
+        val cellHeightDp = cellHeight / scale
+        val daySize = min(min(13f, max(10f, cellWidth * 0.32f)), max(8f, cellHeightDp * 0.37f))
+        val entrySizeF = min(entrySize, max(5.4f, cellHeightDp * 0.22f))
+        val numLineHeight = min(cellHeight * 0.46f, dp(daySize * 1.6f))
         for (day in 1..dim) {
             val cellIndex = offset + day - 1
             val row = cellIndex / 7
@@ -238,8 +242,8 @@ object WidgetRenderer {
             if (isToday) {
                 val circle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK }
                 val radius = min(
-                    min(cellWidth, numLineHeight) * 0.42f,
-                    dp(if (day < 10) daySize * 0.72f else daySize * 0.78f)
+                    min(cellWidth, numLineHeight) * 0.5f,
+                    dp(daySize * if (day < 10) 0.60f else 0.64f)
                 )
                 canvas.drawCircle(cx, numCy, radius, circle)
             }
@@ -252,8 +256,8 @@ object WidgetRenderer {
 
             val areaTop = cellTop + numLineHeight
             val areaHeight = cellHeight - numLineHeight - dp(1f)
-            val lineHeight = min(dp(entrySize * 1.35f), areaHeight / 2f)
-            val entryText = min(dp(entrySize), lineHeight * 0.84f)
+            val lineHeight = min(dp(entrySizeF * 1.35f), areaHeight / 2f)
+            val entryText = min(dp(entrySizeF), lineHeight * 0.84f)
 
             if (lineHeight < dp(5.4f) || entryText < dp(4.6f)) {
                 // 칸이 너무 낮으면 색 점만 찍습니다 (제목은 생략)

@@ -107,7 +107,6 @@ def draw(img, data, width_dp, height_dp, scale=3.0, show_today=True):
     title_size = min(14.0, max(11.0, (content_w / scale) / 7 * 0.36))
     dday_size = min(10.0, max(8.0, title_size * 0.72))
     week_size = min(10.5, max(8.4, (content_w / scale) / 7 * 0.25))
-    day_size = min(13.0, max(10.0, (content_w / scale) / 7 * 0.32))
     entry_size = min(9.0, max(6.4, (content_w / scale) / 7 * 0.20))
 
     today = data.get("today", "")
@@ -182,7 +181,10 @@ def draw(img, data, width_dp, height_dp, scale=3.0, show_today=True):
         xx = left + cell_w * col
         dr.line([(xx, grid_top), (xx, grid_bottom)], fill=LINE, width=max(1, int(round(dp(0.8)))))
 
-    num_line_h = min(cell_h * 0.46, dp(day_size * 1.5))
+    cell_h_dp = cell_h / scale
+    day_size = min(min(13.0, max(10.0, (content_w / scale) / 7 * 0.32)), max(8.0, cell_h_dp * 0.37))
+    entry_size = min(entry_size, max(5.4, cell_h_dp * 0.22))
+    num_line_h = min(cell_h * 0.46, dp(day_size * 1.6))
     days = data.get("days", {})
     holidays = data.get("holidays", {})
 
@@ -199,7 +201,7 @@ def draw(img, data, width_dp, height_dp, scale=3.0, show_today=True):
         cx = cell_left + cell_w / 2
         num_cy = cell_top + num_line_h / 2
         if is_today:
-            radius = min(min(cell_w, num_line_h) * 0.42, dp(day_size * (0.72 if day < 10 else 0.78)))
+            radius = min(min(cell_w, num_line_h) * 0.5, dp(day_size * (0.60 if day < 10 else 0.64)))
             dr.ellipse([cx - radius, num_cy - radius, cx + radius, num_cy + radius], fill=INK)
             color, size, bold = (255, 255, 255, 255), day_size * (1 if day < 10 else 0.82), True
         else:
