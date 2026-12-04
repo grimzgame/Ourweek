@@ -88,6 +88,13 @@ object WidgetViews {
         val layout = if (cell.today) R.layout.widget_cell_today else R.layout.widget_cell
         val views = RemoteViews(context.packageName, layout)
 
+        // v29: 맨 왼쪽 열(월요일)은 달력 바깥이라 왼쪽 세로선을 긋지 않습니다.
+        // 그래야 오른쪽 끝(일요일 바깥)과 같이 열린 모양으로 대칭이 됩니다.
+        // 나머지 열은 layout 이 기본으로 깐 widget_cell_grid(왼쪽·위 선)를 그대로 씁니다.
+        if (cell.col == 0) {
+            views.setInt(R.id.cell_root, "setBackgroundResource", R.drawable.widget_cell_grid_first)
+        }
+
         views.setTextViewText(R.id.cell_date, cell.dateText)
         views.setTextViewTextSize(R.id.cell_date, TypedValue.COMPLEX_UNIT_SP, metrics.dateSp)
         if (!cell.today) views.setTextColor(R.id.cell_date, dateColor(context, cell.dateKind))
@@ -130,12 +137,15 @@ object WidgetViews {
         views.setInt(textId, "setBackgroundResource", pillFor(entry))
     }
 
-    /** 일정 한 줄의 파스텔 필 — 본 앱과 같은 담당자 색, 끝난 일정은 연한 회색. */
+    /** 일정 한 줄의 파스텔 필 — 본 앱처럼 담당자 색 × 루틴 여부(6가지), 끝난 일정은 연한 회색. */
     private fun pillFor(entry: CellEntry): Int = when {
         entry.done -> R.drawable.widget_pill_done
+        entry.owner == Owner.ANNIV -> R.drawable.widget_pill_anniv
+        entry.owner == Owner.KEVIN && entry.routine -> R.drawable.widget_pill_kevin_routine
+        entry.owner == Owner.HEECHAN && entry.routine -> R.drawable.widget_pill_heech_routine
+        entry.owner == Owner.BOTH && entry.routine -> R.drawable.widget_pill_both_routine
         entry.owner == Owner.KEVIN -> R.drawable.widget_pill_kevin
         entry.owner == Owner.HEECHAN -> R.drawable.widget_pill_heech
-        entry.owner == Owner.ANNIV -> R.drawable.widget_pill_anniv
         else -> R.drawable.widget_pill_both
     }
 

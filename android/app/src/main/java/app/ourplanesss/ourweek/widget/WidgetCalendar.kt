@@ -12,7 +12,13 @@ enum class Owner { KEVIN, HEECHAN, BOTH, ANNIV }
 enum class DateKind { WEEKDAY, SAT, SUN }
 
 /** 위젯 한 칸에 그릴 일정 한 줄 */
-data class CellEntry(val title: String, val owner: Owner, val done: Boolean)
+data class CellEntry(
+    val title: String,
+    val owner: Owner,
+    val done: Boolean,
+    /** 매주·매달 루틴인지 — 본 앱처럼 담당자 색을 루틴용 파스텔로 바꿉니다 (v29) */
+    val routine: Boolean = false
+)
 
 /**
  * 달력 한 칸.
@@ -24,7 +30,10 @@ data class Cell(
     val dateText: String,
     val dateKind: DateKind,
     val today: Boolean,
-    val entries: List<CellEntry>
+    val entries: List<CellEntry>,
+    /** 달력에서 몇 번째 열인지 (0열 = 주 시작 요일 — 월요일 시작이면 월요일, 일요일 시작이면 일요일).
+     *  0열은 달력 바깥 왼쪽이라 칸의 왼쪽 세로선을 긋지 않습니다 (v29). */
+    val col: Int = 0
 )
 
 object WidgetCalendar {
@@ -79,7 +88,7 @@ object WidgetCalendar {
         for (index in 0 until safeRows * COLS) {
             val day = index - offset + 1
             if (day < 1 || day > dim) {
-                out.add(Cell(0, "", DateKind.WEEKDAY, false, emptyList()))
+                out.add(Cell(0, "", DateKind.WEEKDAY, false, emptyList(), index % COLS))
                 continue
             }
             val iso = Iso.format(year, month, day)
@@ -101,11 +110,12 @@ object WidgetCalendar {
                                 entry.who == "heechan" -> Owner.HEECHAN
                                 else -> Owner.BOTH
                             },
-                            done = entry.done
+                            done = entry.done,
+                            routine = entry.routine
                         )
                     }
                 } else emptyList()
-            out.add(Cell(day, day.toString(), kind, iso == today, entries))
+            out.add(Cell(day, day.toString(), kind, iso == today, entries, index % COLS))
         }
         return out
     }

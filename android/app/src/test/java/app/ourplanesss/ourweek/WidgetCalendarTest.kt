@@ -95,8 +95,7 @@ class WidgetCalendarTest {
     }
 
     @Test
-    fun cells_takeAtMostTwoEntriesWithOwnerColor() {
-        val day = "2026-12-04"
+    fun cells_takeAtMostTwoEntriesWithOwnerColor() {        val day = "2026-12-04"
         val entries = listOf(
             WidgetEntry("칫솔 교체", "kevin", "08:00", done = false, virtual = false),
             WidgetEntry("피부 미용", "heechan", "19:00", done = true, virtual = false),
@@ -112,6 +111,36 @@ class WidgetCalendarTest {
         assertEquals(Owner.KEVIN, cell.entries[0].owner)
         assertEquals(Owner.HEECHAN, cell.entries[1].owner)
         assertTrue(cell.entries[1].done)
+    }
+
+    @Test
+    fun cells_markRoutineSoWidgetCanUseItsOwnPillColor() {
+        val entries = listOf(
+            WidgetEntry("헬스장 가기", "kevin", "07:00", done = false, virtual = false, routine = true),
+            WidgetEntry("친구들 모임", "kevin", "21:00", done = false, virtual = false, routine = false)
+        )
+        val cells = WidgetCalendar.cells(
+            data(days = mapOf("2026-12-04" to entries)),
+            year = 2026, month = 12, sunFirst = false, rows = 5, maxEntries = 2
+        )
+        val cell = cells.first { it.day == 4 }
+        assertTrue("루틴 칸", cell.entries[0].routine)
+        assertTrue("일반 일정은 루틴이 아님", !cell.entries[1].routine)
+        // 옛 페이로드처럼 routine 이 없으면 기본값은 일반(false)
+        assertTrue(!CellEntry("x", Owner.KEVIN, false).routine)
+    }
+
+    @Test
+    fun cells_knowTheirColumnSoLeftmostColumnCanDropItsOuterLine() {
+        val cells = WidgetCalendar.cells(
+            data(), year = 2026, month = 12, sunFirst = false, rows = 5, maxEntries = 2
+        )
+        // 월요일 시작 → 0열이 월요일, 6열이 일요일
+        assertEquals(0, cells[0].col)
+        assertEquals(1, cells[1].col)
+        assertEquals(6, cells[6].col)
+        assertEquals(0, cells[7].col)          // 둘째 줄 월요일도 0열
+        assertEquals(6, cells.last().col)      // 마지막 칸은 일요일 열
     }
 
     @Test

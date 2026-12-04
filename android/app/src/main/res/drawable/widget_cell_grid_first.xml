@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 달력 맨 왼쪽 열(월요일) 칸의 배경: 위쪽 가로선만 긋습니다 (v29).
+     칸마다 왼쪽 선을 그으면 달력 바깥 왼쪽에만 세로선이 남아 오른쪽 끝(일요일 바깥)과
+     비대칭이 됩니다. 그래서 0열은 왼쪽 선을 빼고, 열 사이 내부 선(1~6열 왼쪽)과
+     행 사이 가로선만 남깁니다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:height="1dp"
+        android:gravity="top|fill_horizontal">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_line" />
+        </shape>
+    </item>
+</layer-list>

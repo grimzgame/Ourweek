@@ -33,7 +33,7 @@
   };
 
   const el = {};
-  const BUILD = '25';
+  const BUILD = '26';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -191,7 +191,9 @@
       w: t.who === 'kevin' || t.who === 'heechan' ? t.who : 'both',
       u: String(t.time || ''),
       d: S.isDoneOn(t, iso) ? 1 : 0,
-      v: t.virtual ? 1 : 0
+      v: t.virtual ? 1 : 0,
+      // r: 루틴(매주·매달)이면 1 — 위젯이 본 앱처럼 필 색을 루틴 색으로 바꿉니다 (v29)
+      r: t.routine ? 1 : 0
     };
   }
 

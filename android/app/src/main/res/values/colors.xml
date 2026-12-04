@@ -16,9 +16,15 @@
     <color name="widget_anniv">#FFF59E0B</color>
 
     <!-- 일정 파스텔 필 — 본 앱의 필 색(css/styles.css 의 pill 배경 변수)과 같은 값 -->
+    <!-- 일반 일정 -->
     <color name="widget_pill_kevin">#FFD2F2E2</color>
     <color name="widget_pill_heech">#FFD3E2FC</color>
     <color name="widget_pill_both">#FFFBD5E4</color>
+    <!-- 루틴(매주·매달) 일정 — 본 앱의 data-routine="routine" 필 색 -->
+    <color name="widget_pill_kevin_routine">#FFE7F7C3</color>
+    <color name="widget_pill_heech_routine">#FFBFEEF7</color>
+    <color name="widget_pill_both_routine">#FFFBD2CD</color>
+    <!-- 기념일·끝난 일정 -->
     <color name="widget_pill_anniv">#FFFEF3C7</color>
     <color name="widget_pill_done">#FFF1F2F4</color>
 

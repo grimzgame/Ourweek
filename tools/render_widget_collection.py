@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v28 문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러.
+"""문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러 — v29 기준.
 
 WidgetSizes.kt / WidgetCalendar.kt 의 계산식을 그대로 옮겨, 기기 없이 위젯이 각 크기에서
 어떻게 보이는지 확인하고 위젯 고르기 썸네일(`res/drawable-nodpi/widget_preview.png`)을 만듭니다.
@@ -32,10 +32,13 @@ BOTH = (0xBE, 0x18, 0x5D, 255)
 ANNIV = (0xF5, 0x9E, 0x0B, 255)
 WHITE = (255, 255, 255, 255)
 
-# 일정 줄 파스텔 필 색 — res/values/colors.xml 의 widget_pill_* 와 같은 값
+# 일정 줄 파스텔 필 색 — res/values/colors.xml 의 widget_pill_* 와 같은 값 (일반 / 루틴)
 PILL_KEVIN = (0xD2, 0xF2, 0xE2, 255)
 PILL_HEECHAN = (0xD3, 0xE2, 0xFC, 255)
 PILL_BOTH = (0xFB, 0xD5, 0xE4, 255)
+PILL_KEVIN_ROUTINE = (0xE7, 0xF7, 0xC3, 255)
+PILL_HEECHAN_ROUTINE = (0xBF, 0xEE, 0xF7, 255)
+PILL_BOTH_ROUTINE = (0xFB, 0xD2, 0xCD, 255)
 PILL_ANNIV = (0xFE, 0xF3, 0xC7, 255)
 PILL_DONE = (0xF1, 0xF2, 0xF4, 255)
 
@@ -170,12 +173,26 @@ def month_cells(payload, year, month, sun_first, rows, max_entries, today):
         for item in days.get(iso, [])[:max_entries]:
             who = item.get("w", "both")
             owner = "anniv" if item.get("v") else ("kevin" if who == "kevin" else ("heechan" if who == "heechan" else "both"))
-            entries.append(dict(title=short_title(item.get("t", "")), owner=owner, done=item.get("d") == 1))
+            entries.append(dict(title=short_title(item.get("t", "")), owner=owner,
+                                done=item.get("d") == 1, routine=item.get("r") == 1))
         cells.append(dict(day=day, kind=kind, today=(iso == today), entries=entries))
     return cells
 
 
 OWNER_PILL = dict(kevin=PILL_KEVIN, heechan=PILL_HEECHAN, both=PILL_BOTH, anniv=PILL_ANNIV)
+# 루틴(매주·매달) 필 색 — 본 앱의 data-routine="routine" 색 (v29)
+OWNER_PILL_ROUTINE = dict(kevin=PILL_KEVIN_ROUTINE, heechan=PILL_HEECHAN_ROUTINE, both=PILL_BOTH_ROUTINE)
+
+
+def pill_color(entry):
+    """WidgetViews.pillFor 와 같은 순서 — 끝난 일정 > 기념일 > 루틴 색 > 일반 색"""
+    if entry["done"]:
+        return PILL_DONE
+    if entry["owner"] == "anniv":
+        return PILL_ANNIV
+    if entry.get("routine"):
+        return OWNER_PILL_ROUTINE.get(entry["owner"], PILL_BOTH_ROUTINE)
+    return OWNER_PILL.get(entry["owner"], PILL_BOTH)
 
 
 def draw_text(draw, xy, text, f, color, anchor="la", bold=False):
@@ -243,8 +260,10 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
         r, c = divmod(index, 7)
         left = pad_h + cell_w * c
         top = grid_top + m["cell_h_px"] * r
-        # 칸 선 (왼쪽·위)
-        draw.rectangle([left, top, left + max(0.7, 1 * d), top + m["cell_h_px"]], fill=LINE)
+        # 칸 선 — 위(가로선)는 모든 칸, 왼쪽(세로선)은 1~6열만.
+        # 0열 왼쪽은 달력 바깥이라 긋지 않습니다 (v29, 오른쪽 끝과 대칭).
+        if c > 0:
+            draw.rectangle([left, top, left + max(0.7, 1 * d), top + m["cell_h_px"]], fill=LINE)
         draw.rectangle([left, top, left + cell_w, top + max(0.7, 1 * d)], fill=LINE)
         if cell is None:
             continue
@@ -271,7 +290,7 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
         for entry in cell["entries"]:
             # 본 앱처럼 글자에 맞춰 줄어드는 파스텔 필 — 칸 가운데에 놓고 글씨도 가운데
             done = entry["done"]
-            fill = PILL_DONE if done else OWNER_PILL[entry["owner"]]
+            fill = pill_color(entry)
             ink = INK_4 if done else INK
             text_w = td.textlength(entry["title"], font=entry_font)
             pill_w = min(cell_w_i - 2 * d, text_w + 6 * d)

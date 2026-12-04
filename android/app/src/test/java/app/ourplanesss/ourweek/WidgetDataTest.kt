@@ -42,6 +42,26 @@ class WidgetDataTest {
     }
 
     @Test
+    fun `루틴 여부를 읽는다`() {
+        // v29 부터 위젯은 루틴(매주·매달) 일정을 본 앱과 다른 파스텔 필 색으로 그립니다.
+        val data = WidgetData.parse(fixture())
+        val all = data.days.values.flatten()
+        assertTrue("루틴 일정이 있어야 함", all.any { it.routine })
+        assertTrue("일반 일정도 있어야 함", all.any { !it.routine })
+
+        // "r":1 이면 루틴, 없거나 0 이면 일반
+        val mixed = WidgetData.parse(
+            "{\"today\":\"2026-12-02\",\"months\":[\"2026-12\"]," +
+                "\"days\":{\"2026-12-02\":[" +
+                "{\"t\":\"헬스장 가기\",\"w\":\"kevin\",\"u\":\"\",\"d\":0,\"v\":0,\"r\":1}," +
+                "{\"t\":\"친구들 모임\",\"w\":\"both\",\"u\":\"\",\"d\":0,\"v\":0}]}}"
+        )
+        val entries = mixed.entriesOn("2026-12-02")
+        assertTrue(entries[0].routine)
+        assertFalse(entries[1].routine)
+    }
+
+    @Test
     fun `날짜 계산`() {
         assertEquals("2026-12-02", Iso.format(2026, 12, 2))
         assertEquals(2026, Iso.year("2026-12-02"))

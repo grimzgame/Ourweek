@@ -11,7 +11,8 @@ data class WidgetEntry(
     val who: String,      // kevin | heechan | both
     val time: String,     // "19:30" (없으면 "")
     val done: Boolean,
-    val virtual: Boolean  // 생일·기념일처럼 저장하지 않고 계산해 보여 주는 일정
+    val virtual: Boolean, // 생일·기념일처럼 저장하지 않고 계산해 보여 주는 일정
+    val routine: Boolean = false // 매주·매달 반복하는 루틴 (본 앱의 필 색이 일반과 다릅니다)
 )
 
 /**
@@ -20,7 +21,7 @@ data class WidgetEntry(
  * {
  *   "v": 1, "build": "20", "today": "2026-12-02", "weekStart": "mon", "dday": "💛 D+365",
  *   "months": ["2026-11", "2026-12", "2027-01"],
- *   "days":    { "2026-12-02": [{"t":"영화","w":"both","u":"19:30","d":0,"v":0}] },
+ *   "days":    { "2026-12-02": [{"t":"영화","w":"both","u":"19:30","d":0,"v":0,"r":0}] },
  *   "holidays":{ "2026-12-25": "성탄절" }
  * }
  */
@@ -82,7 +83,10 @@ data class WidgetData(
                                     },
                                     time = item.optString("u", ""),
                                     done = item.optInt("d", 0) == 1,
-                                    virtual = item.optInt("v", 0) == 1
+                                    virtual = item.optInt("v", 0) == 1,
+                                    // v29: 루틴(매주·매달)은 본 앱처럼 필 색이 따로입니다.
+                                    // 옛 페이로드에 "r" 이 없으면 일반 일정으로 봅니다.
+                                    routine = item.optInt("r", 0) == 1
                                 )
                             )
                             if (list.size >= 8) break
