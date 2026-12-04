@@ -110,9 +110,6 @@ input, textarea { font-family: inherit; color: inherit; }
 
 .tb-left { grid-area: left; display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-/* 앨범: 화면에 담긴 사진은 달과 상관없이 모여 있으니 연·월 이동(‹ 2026년 12월 ›)은 숨깁니다 */
-.topbar.is-album { grid-template-areas: "left left right" "tabs tabs tabs"; }
-.topbar.is-album .tb-center { display: none; }
 .tb-right { grid-area: right; display: flex; align-items: center; gap: 6px; justify-self: end; }
 
 /* 날짜 줄: ‹ 2026년 12월 › 만 정가운데 (날짜 글자를 누르면 이번 주/이번 달로) */
@@ -858,31 +855,7 @@ input, textarea { font-family: inherit; color: inherit; }
 .chip.chip-anniv { background: #FEF3C7; color: #111827; }
 .chip-more { font-size: 9.5px; color: var(--ink-4); padding-left: 0; width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* 달력 칸에 은은하게 깔리는 그날의 사진 */
-.mcell { position: relative; }
-.mcell-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: .78;
-  pointer-events: none;
-  filter: saturate(.95);
-}
-.mcell.has-photo::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.46) 55%, rgba(255,255,255,.34) 100%);
-  pointer-events: none;
-}
-.mcell.has-photo .mcell-top,
-.mcell.has-photo .mcell-chips { position: relative; z-index: 1; }
-.mcell.has-photo .mcell-num { text-shadow: 0 1px 2px rgba(255,255,255,.9); }
-.mcell.has-photo.is-out .mcell-photo { opacity: .22; }
-/* 오늘·선택 테두리는 사진 위로 한 겹만 — 사진 배경에 가려지지 않게 가상 요소에 그립니다.
-   (사진 덮개인 ::after 는 그대로 두고, 테두리는 z-index 3 의 ::before 로 올립니다) */
+/* 오늘·선택 테두리는 칸 위로 한 겹만 그립니다 (배경에 가려지지 않게 가상 요소로) */
 .mcell.is-today::before,
 .mcell.is-selected::before {
   content: "";
@@ -1330,160 +1303,224 @@ html.modal-open body {
   -webkit-touch-callout: default;
 }
 
-/* ── 하루 한 장 사진 ── */
-
-.day-photo { padding: 10px 2px 2px; }
-.photo-empty {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 11px 14px;
-  border: 1.5px dashed var(--line-mid);
-  border-radius: 12px;
-  background: #fff;
-  cursor: pointer;
-  text-align: left;
-}
-.photo-empty:hover { border-color: var(--ink-3); background: var(--surface-2); }
-.photo-empty-mark {
-  flex: none;
-  width: 30px; height: 30px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  color: var(--ink-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.photo-empty-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.photo-empty-text strong { font-size: 12.5px; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
-.photo-empty-text span { font-size: 11px; color: var(--ink-4); }
-.photo-empty-plus { margin-left: auto; flex: none; font-size: 14px; color: var(--ink-4); }
-
-.photo-card { margin: 0; display: flex; gap: 15px; align-items: stretch; }
-.photo-frame {
-  flex: none;
-  width: 168px; height: 168px;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: var(--surface-3);
-  overflow: hidden;
-  box-shadow: 0 6px 18px rgba(17, 24, 39, .13);
-}
-.photo-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-side { display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1 1 auto; }
-.photo-label { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink-4); }
-.photo-caption {
-  width: 100%;
-  max-width: 430px;
-  border: 0;
-  border-bottom: 1.5px solid var(--line-mid);
-  border-radius: 0;
-  background: transparent;
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: -.01em;
-  color: var(--ink);
-  padding: 3px 0 7px;
-  outline: none;
-}
-.photo-caption::placeholder { color: var(--ink-4); font-weight: 400; font-size: 12.5px; }
-.photo-caption:focus { border-color: var(--ink); }
-.photo-actions { display: flex; gap: 12px; margin-top: auto; padding-bottom: 2px; }
-.photo-actions .text-btn { padding: 3px 0; text-decoration: underline; text-underline-offset: 2px; }
-.photo-actions .photo-delete { color: #B91C1C; }
-.photo-actions .photo-delete:hover { background: transparent; color: #7F1D1D; }
-
-/* ── 앨범 (주간 | 월간 | 앨범) ── */
+/* ── 앨범: 사진 달력 ── */
 
 .album { padding: 2px 2px 8px; -webkit-user-select: none; user-select: none; }
 
-.album-summary {
+/* 달력 칸은 사진이 주인공 — 번호는 모서리에 작게, 장수가 여럿이면 오른쪽 위에 뱃지 */
+/* 칸 높이는 화면 폭에 맞춰 적당히 — 넓은 화면에서 세로로 너무 길어지지 않게 */
+.album-cal { grid-auto-rows: clamp(72px, 11vw, 150px); }
+.acell {
+  position: relative;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  -webkit-touch-callout: none;
+  transition: background .12s ease;
+}
+.acell:nth-child(7n) { border-right: 0; }
+.acell:hover { background: var(--surface-2); }
+.acell.is-out { background: #FCFCFD; }
+.acell-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.acell.is-out .acell-photo { opacity: .38; }
+
+.acell-num {
+  position: absolute;
+  left: 6px;
+  top: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+.acell.is-out .acell-num { color: var(--ink-4); font-weight: 500; }
+.acell.is-sun .acell-num { color: #B91C1C; }
+.acell.is-sat .acell-num { color: #1D4ED8; }
+.acell.has-photo .acell-num { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.acell.is-out .acell-num { color: var(--ink-4); }
+.acell.is-today .acell-num {
+  background: var(--ink);
+  color: #fff !important;
+  border-radius: 50%;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  left: 4px;
+  top: 4px;
+  text-shadow: none;
+}
+
+.acell-badge {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, .6);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 오늘 = 검은 테두리 · 고른 날 = 인디고 테두리 */
+.acell.is-today::before,
+.acell.is-selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: inset 0 0 0 1.5px #111827;
+}
+.acell.is-selected::before { box-shadow: inset 0 0 0 2px #6366F1; }
+.acell.is-today.is-selected::before { box-shadow: inset 0 0 0 2px #6366F1; }
+
+.album-hint { margin-bottom: 2px; }
+
+/* ── 앨범: 고른 날짜의 사진들 ── */
+
+.album-day {
+  margin-top: 24px;
+  padding: 14px 0 8px;
+  border-top: 1.5px solid var(--ink);
+}
+.album-day-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 2px 10px;
-  border-bottom: 1.5px solid var(--line-bold);
+  border-bottom: 1px solid var(--line-mid);
 }
-.album-summary strong { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
-.album-summary span { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.album-day-heading { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.album-day-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.album-day-sub { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.album-add {
+  flex: none;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  color: var(--ink);
+  cursor: pointer;
+}
+.album-add:hover { text-decoration: underline; text-underline-offset: 3px; }
+.album-add:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-.album-group { margin-top: 24px; }
-.album-group-head {
-  display: flex;
-  align-items: baseline;
+.album-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 8px;
-  padding: 0 2px 8px;
-  margin-bottom: 10px;
-  border-bottom: 1.5px solid var(--ink);
+  padding: 12px 2px 4px;
 }
-.album-month { font-size: 13px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.album-count { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; }
-
-.album-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-
-.album-cell {
-  position: relative;
+.aphoto { position: relative; margin: 0; }
+.aphoto-open {
   display: block;
   width: 100%;
   aspect-ratio: 1 / 1;
   padding: 0;
-  border: 1px solid var(--line-2);
-  border-radius: 0;
+  border: 0;
   background: var(--surface-3);
   overflow: hidden;
   cursor: pointer;
-  -webkit-touch-callout: none;
 }
-.album-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.album-cell:hover { border-color: var(--ink); }
-.album-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.album-date {
+.aphoto-open img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .12s ease; }
+.aphoto-open:hover img { opacity: .9; }
+.aphoto-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.aphoto-del {
   position: absolute;
-  left: 5px;
-  bottom: 5px;
-  padding: 1px 4px;
-  background: rgba(255, 255, 255, .92);
-  color: var(--ink);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: -.01em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.35;
-}
-
-.album-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 64px 16px 42px;
-  text-align: center;
-  border-top: 1.5px solid var(--line-bold);
-  border-bottom: 1.5px solid var(--line-mid);
-}
-.album-empty-mark {
-  width: 44px;
-  height: 44px;
+  right: 4px;
+  top: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 2px;
-  background: var(--surface-3);
-  color: var(--ink-3);
+  background: rgba(17, 24, 39, .52);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .12s ease, width .12s ease;
 }
-.album-empty strong { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; }
-.album-empty p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--ink-3); }
-.album-empty .primary-btn.album-empty-btn {
-  width: auto;
-  height: 38px;
-  margin-top: 8px;
-  padding: 0 20px;
+.aphoto-del:hover { background: rgba(17, 24, 39, .78); }
+.aphoto-del[data-armed="1"] { width: auto; padding: 0 7px; font-size: 10px; font-weight: 700; }
+
+.aphoto-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1.5px dashed var(--line-mid);
   border-radius: 0;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
 }
+.aphoto-empty:hover { border-color: var(--ink-3); background: var(--surface-2); }
+.aphoto-empty-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-3);
+  color: var(--ink-2);
+}
+.aphoto-empty-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.aphoto-empty-text strong { font-size: 12.5px; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
+.aphoto-empty-text span { font-size: 11px; color: var(--ink-4); }
+.aphoto-empty-plus { margin-left: auto; flex: none; font-size: 14px; color: var(--ink-4); }
 
 /* ── 연·월 바로 가기 (날짜 글자를 길게 누르면) ── */
 
@@ -1587,6 +1624,9 @@ html.modal-open body {
   padding: 10px 18px 14px;
   border-top: 1.5px solid var(--line-bold);
 }
+.viewer-nav { display: flex; align-items: center; gap: 4px; }
+.viewer-nav-btn { min-width: 34px; height: 34px; padding: 0 12px; font-size: 16px; line-height: 1; }
+.viewer-nav-btn:disabled { opacity: .3; cursor: default; }
 
 /* 사진 자르기 */
 .sheet-crop { width: min(420px, calc(100vw - 32px)); }
@@ -1912,29 +1952,22 @@ html.modal-open body {
   .chip.chip-anniv { font-size: 8px; padding: 1px 3px; gap: 0; letter-spacing: -.03em; }
   .chip-more { font-size: 8px; padding-left: 0; text-align: right; }
   .mcell-dots { display: none; }
-  .mcell.has-photo::after { background: linear-gradient(180deg, rgba(255,255,255,.8) 0%, rgba(255,255,255,.4) 100%); }
   .mw-name { padding: 7px 2px; font-size: 10.5px; }
   .day-holiday { font-size: 8.5px; }
   .mcell-holiday { font-size: 7.5px; }
   .month-hint { display: none; }
 
-  /* 월간 아래 일간 패널: 사진 + 보기 전용 일정 */
-  .day-photo { padding: 10px 0 2px; }
-  .photo-card { flex-direction: column; gap: 11px; }
-  /* 크롭한 정사각 사진은 모바일에서도 정확히 1:1 (세로 제한으로 납작해지지 않게) */
-  .photo-frame { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 14px; }
-  .photo-side { padding: 0; gap: 6px; }
-  .photo-caption { font-size: 16px; padding-bottom: 8px; }
-  .photo-actions { margin-top: 2px; }
   .crop-stage { width: min(300px, calc(100vw - 76px)); }
 
-  /* 앨범: 모바일은 3열 */
+  /* 앨범: 모바일은 사진 칸을 조금 더 길게, 고른 날 사진은 3열 */
   .album { padding: 2px 0 6px; }
-  .album-group { margin-top: 18px; }
-  .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .album-cell { border-color: var(--line); }
-  .album-date { left: 4px; bottom: 4px; font-size: 9.5px; }
-  .album-empty { padding: 44px 12px 34px; }
+  .album-cal { grid-auto-rows: 68px; }
+  .acell-num { left: 4px; top: 4px; font-size: 10.5px; }
+  .acell.is-today .acell-num { width: 16px; min-width: 16px; height: 16px; left: 3px; top: 3px; }
+  .acell-badge { right: 2px; top: 2px; min-width: 14px; height: 14px; font-size: 9px; padding: 0 3px; }
+  .album-day { margin-top: 18px; }
+  .album-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .album-add { font-size: 12.5px; }
 
   /* 연·월 바로 가기 · 사진 크게 보기: 바텀시트 톤 유지 */
   .jump-body { padding: 12px 16px 14px; }

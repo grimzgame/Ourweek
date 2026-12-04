@@ -392,34 +392,59 @@
     } catch (e) { console.warn('localStorage 쓰기 실패', e); }
   }
 
-  /* ── 사진 (날짜당 한 장) ──
-   * Firestore: planners/{roomId}/photos/{YYYY-MM-DD}
-   *   메인 문서(planners/{roomId})에 사진을 몰아넣으면 1MB 제한에 걸리므로 날짜별로 나눕니다.
-   * 로컬 모드: couple-planner.photos.v1 (같은 모양의 객체)
+  /* ── 사진 (하루 여러 장) ──
+   * Firestore: planners/{roomId}/photos/{photoId}
+   *   메인 문서(planners/{roomId})에 사진을 몰아넣으면 1MB 제한에 걸리므로 사진마다 문서를 나눕니다.
+   *   photoId 는 'YYYY-MM-DD-<무작위>' 라서, 문서 id 범위로 한 달치만 읽는 조회가 그대로 됩니다.
+   *   (예전 v27 이하의 '하루 한 장' 문서는 id 가 날짜뿐입니다 — 그 문서를 첫 번째 사진으로 읽습니다.)
+   * 로컬 모드: couple-planner.photos.v1 (같은 모양의 객체 하나)
+   *   예전 모양({ 'YYYY-MM-DD': { imageDataUrl, caption } })도 그대로 읽습니다.
    */
-  function normalizePhoto(raw) {
+  function newPhotoId(iso) {
+    return String(iso).slice(0, 10) + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function normalizePhoto(raw, id, fallbackIso) {
     if (!raw || typeof raw !== 'object') return null;
     const image = typeof raw.imageDataUrl === 'string' ? raw.imageDataUrl : '';
     if (!image) return null;
+    const iso = isISO(raw.iso) ? raw.iso : (isISO(fallbackIso) ? fallbackIso : (isISO(id) ? id : ''));
+    if (!iso) return null;
     return {
+      id: String(raw.id || id || iso),
+      iso: iso,
       imageDataUrl: image,
       caption: String(raw.caption == null ? '' : raw.caption).slice(0, 80),
-      updatedAt: raw.updatedAt || '',
+      createdAt: raw.createdAt || raw.updatedAt || '',
+      updatedAt: raw.updatedAt || raw.createdAt || '',
     };
+  }
+
+  /** 예전(날짜 하나 = 사진 하나) 사진이 그날의 첫 번째로 오도록 정렬합니다. */
+  function comparePhotos(a, b) {
+    const legacyA = a.id === a.iso ? 0 : 1;
+    const legacyB = b.id === b.iso ? 0 : 1;
+    if (legacyA !== legacyB) return legacyA - legacyB;
+    const ca = a.createdAt || '', cb = b.createdAt || '';
+    if (ca !== cb) return ca < cb ? -1 : 1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+
+  /** 로컬에 저장된 photos 값을 id → 사진 으로 풀어냅니다 (예전 모양 호환). */
+  function normalizePhotoMap(parsed) {
+    const out = {};
+    Object.keys(parsed || {}).forEach(key => {
+      const p = normalizePhoto(parsed[key], key, isISO(key) ? key : '');
+      if (p) out[p.id] = p;
+    });
+    return out;
   }
 
   function readPhotosLocal() {
     try {
       const raw = localStorage.getItem(PHOTOS_KEY);
       if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      const out = {};
-      Object.keys(parsed || {}).forEach(k => {
-        if (!isISO(k)) return;
-        const p = normalizePhoto(parsed[k]);
-        if (p) out[k] = p;
-      });
-      return out;
+      return normalizePhotoMap(JSON.parse(raw));
     } catch (e) {
       console.warn('사진 읽기 실패', e);
       return {};
@@ -437,45 +462,53 @@
     }
   }
 
+  /** 그 날짜의 사진 전부 (예전 한 장 사진이 먼저, 그다음 담은 순서). */
+  function photosFor(iso) {
+    if (!isISO(iso)) return [];
+    return Object.keys(state.photos)
+      .map(function (id) { return state.photos[id]; })
+      .filter(function (p) { return p && p.iso === iso; })
+      .sort(comparePhotos);
+  }
+
+  /** 그 날짜의 대표 사진 (달력 칸·위젯이 쓰는 한 장). */
   function photoFor(iso) {
-    if (!isISO(iso)) return null;
-    return state.photos[iso] || null;
+    const list = photosFor(iso);
+    return list.length ? list[0] : null;
+  }
+
+  function photoById(id) {
+    return state.photos[id] || null;
   }
 
   /** 그 달(YYYY-MM)의 사진만 골라냅니다. */
   function photosInMonth(monthIso) {
     const prefix = String(monthIso || '').slice(0, 7);
     const out = {};
-    Object.keys(state.photos).forEach(k => { if (k.slice(0, 7) === prefix) out[k] = state.photos[k]; });
+    Object.keys(state.photos).forEach(function (id) {
+      const p = state.photos[id];
+      if (p && p.iso.slice(0, 7) === prefix) out[id] = p;
+    });
     return out;
   }
 
-  function photoDocRef(iso) {
+  function photoDocRef(id) {
     if (!fb || !fb.db || !fb.roomId) return null;
-    return fb.doc(fb.db, 'planners', fb.roomId, 'photos', iso);
+    return fb.doc(fb.db, 'planners', fb.roomId, 'photos', id);
   }
 
-  /** 사진 한 장 저장(교체). patch: { imageDataUrl?, caption? } */
-  function setPhoto(iso, patch) {
-    if (!isISO(iso)) return null;
-    const prev = state.photos[iso] || null;
-    const image = patch && patch.imageDataUrl != null ? String(patch.imageDataUrl) : (prev ? prev.imageDataUrl : '');
-    if (!image) return deletePhoto(iso);
-    const caption = patch && patch.caption != null
-      ? String(patch.caption).slice(0, 80)
-      : (prev ? prev.caption : '');
-    const next = { imageDataUrl: image, caption: caption, updatedAt: new Date().toISOString() };
-    state.photos[iso] = next;
-
+  function pushPhoto(photo, isNew) {
     if (state.mode === 'firebase' && state.auth.allowed) {
-      const ref = photoDocRef(iso);
+      const ref = photoDocRef(photo.id);
       if (ref) {
         fb.setDoc(ref, {
-          imageDataUrl: next.imageDataUrl,
-          caption: next.caption,
+          iso: photo.iso,
+          imageDataUrl: photo.imageDataUrl,
+          caption: photo.caption || '',
+          createdAt: photo.createdAt || '',
           updatedAt: fb.serverTimestamp(),
           updatedBy: (state.auth.user && state.auth.user.uid) || null,
-        }).catch(e => {
+        }, { merge: true }).catch(function (e) {
           console.warn('사진 동기화 실패', e);
           state.error = '사진을 서버에 저장하지 못했어요.';
           emit();
@@ -484,19 +517,58 @@
     } else {
       writePhotosLocal();
     }
+    if (isNew) emit();
+  }
+
+  /** 사진 한 장 담기 → 담긴 사진을 돌려줍니다. */
+  function addPhoto(iso, patch) {
+    if (!isISO(iso)) return null;
+    const image = patch && patch.imageDataUrl != null ? String(patch.imageDataUrl) : '';
+    if (!image) return null;
+    const now = new Date().toISOString();
+    const photo = {
+      id: newPhotoId(iso),
+      iso: iso,
+      imageDataUrl: image,
+      caption: String((patch && patch.caption) == null ? '' : patch.caption).slice(0, 80),
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.photos[photo.id] = photo;
+    pushPhoto(photo, true);
+    return photo;
+  }
+
+  /** 사진 하나의 기록(한 줄 메모)을 고칩니다. */
+  function updatePhoto(id, patch) {
+    const prev = state.photos[id];
+    if (!prev) return null;
+    const next = Object.assign({}, prev, patch || {}, { updatedAt: new Date().toISOString() });
+    if (patch && patch.caption != null) next.caption = String(patch.caption).slice(0, 80);
+    state.photos[id] = next;
+    pushPhoto(next, false);
     emit();
     return next;
   }
 
-  function deletePhoto(iso) {
+  /** 예전 함수 이름 유지 — 그 날짜의 대표 사진을 바꾸거나(없으면) 새로 담습니다. */
+  function setPhoto(iso, patch) {
     if (!isISO(iso)) return null;
-    const prev = state.photos[iso] || null;
-    delete state.photos[iso];
+    const first = photoFor(iso);
+    if (!first) return addPhoto(iso, patch);
+    const image = patch && patch.imageDataUrl != null ? String(patch.imageDataUrl) : first.imageDataUrl;
+    if (!image) return deletePhotoById(first.id);
+    const caption = patch && patch.caption != null ? String(patch.caption) : first.caption;
+    return updatePhoto(first.id, { imageDataUrl: image, caption: caption });
+  }
+
+  /** 사진 한 장 삭제 (그 날짜의 다른 사진은 그대로). */
+  function deletePhotoById(id) {
+    const prev = state.photos[id] || null;
+    if (prev) delete state.photos[id];
     if (state.mode === 'firebase' && state.auth.allowed) {
-      const ref = photoDocRef(iso);
-      if (ref) {
-        fb.deleteDoc(ref).catch(e => console.warn('사진 삭제 실패', e));
-      }
+      const ref = photoDocRef(id);
+      if (ref) fb.deleteDoc(ref).catch(function (e) { console.warn('사진 삭제 실패', e); });
     } else {
       writePhotosLocal();
     }
@@ -504,28 +576,42 @@
     return prev;
   }
 
-  /** 월간 뷰가 보여줄 달의 사진을 불러옵니다 (Firebase 모드에서만 실제 동작). */
+  /** 그 날짜의 사진을 모두 삭제합니다. */
+  function deletePhoto(iso) {
+    if (!isISO(iso)) return null;
+    const list = photosFor(iso);
+    list.forEach(function (p) { deletePhotoById(p.id); });
+    return list.length ? list[0] : null;
+  }
+
+  /** 앨범 달력이 보여줄 달의 사진을 불러옵니다 (Firebase 모드에서만 실제 동작). */
   function loadPhotos(monthIso) {
     if (!isISO(monthIso)) return;
     if (state.mode !== 'firebase' || !fb || !fb.db || !state.auth.allowed) return;
-    const first = String(monthIso).slice(0, 7) + '-01';
-    const last = String(monthIso).slice(0, 7) + '-31';
-    if (fb.photoMonth === first) return;
+    const month = String(monthIso).slice(0, 7);
+    const first = month + '-01';
+    // 다음 달 1일 — '2026-12-04-abcd' 처럼 날짜 뒤에 꼬리가 붙은 문서도 빠짐없이 들어오게
+    const after = (function () {
+      const d = parseISO(first);
+      const y = d.getFullYear(), m = d.getMonth() + 1;
+      return (m > 11 ? (y + 1) + '-01-01' : y + '-' + ('0' + (m + 2)).slice(-2) + '-01');
+    })();
+    if (fb.photoMonth === month) return;
     if (fb.unsubPhotos) { try { fb.unsubPhotos(); } catch (e) {} fb.unsubPhotos = null; }
-    fb.photoMonth = first;
-    const prefix = first.slice(0, 7);
+    fb.photoMonth = month;
     try {
       const q = fb.query(
         fb.collection(fb.db, 'planners', fb.roomId, 'photos'),
         fb.where(fb.documentId(), '>=', first),
-        fb.where(fb.documentId(), '<=', last)
+        fb.where(fb.documentId(), '<', after)
       );
       fb.unsubPhotos = fb.onSnapshot(q, snap => {
-        Object.keys(state.photos).forEach(k => { if (k.slice(0, 7) === prefix) delete state.photos[k]; });
+        Object.keys(state.photos).forEach(function (id) {
+          if (state.photos[id] && state.photos[id].iso.slice(0, 7) === month) delete state.photos[id];
+        });
         snap.forEach(d => {
-          const v = d.data() || {};
-          const p = normalizePhoto(v);
-          if (p) state.photos[d.id] = p;
+          const p = normalizePhoto(d.data() || {}, d.id);
+          if (p) state.photos[p.id] = p;
         });
         emit();
       }, err => {
@@ -536,26 +622,18 @@
     }
   }
 
-  /** 저장된 사진을 날짜 최신순으로 [{ iso, imageDataUrl, caption, updatedAt }] 로 돌려줍니다. */
+  /** 저장된 사진을 날짜 최신순으로 [{ id, iso, imageDataUrl, caption, updatedAt }] 로 돌려줍니다. */
   function photosNewest() {
     return Object.keys(state.photos)
-      .filter(isISO)
-      .sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0; })
-      .map(function (iso) {
-        const p = state.photos[iso];
-        return {
-          iso: iso,
-          imageDataUrl: p.imageDataUrl,
-          caption: p.caption || '',
-          updatedAt: p.updatedAt || '',
-        };
+      .map(function (id) { return state.photos[id]; })
+      .filter(function (p) { return p && isISO(p.iso); })
+      .sort(function (a, b) {
+        if (a.iso !== b.iso) return a.iso < b.iso ? 1 : -1;
+        return comparePhotos(a, b);
       });
   }
 
-  /** 앨범 탭이 보여줄 전체 사진을 불러옵니다.
-   *  - 로컬 모드: 이 기기에 저장된 photos 객체를 그대로 씁니다.
-   *  - Firebase 모드: photos 서브컬렉션 전체를 구독합니다 (달과 상관없이 모아 보기).
-   */
+  /** 앨범이 전체 사진을 모아 볼 때 (달과 상관없이) — Firebase 모드에서는 전체 구독. */
   function loadAllPhotos() {
     if (state.mode === 'firebase' && fb && fb.db && state.auth.allowed && fb.photoMonth !== 'all') {
       if (fb.unsubPhotos) { try { fb.unsubPhotos(); } catch (e) {} fb.unsubPhotos = null; }
@@ -566,8 +644,8 @@
           snap => {
             const next = {};
             snap.forEach(d => {
-              const p = normalizePhoto(d.data() || {});
-              if (p && isISO(d.id)) next[d.id] = p;
+              const p = normalizePhoto(d.data() || {}, d.id);
+              if (p) next[p.id] = p;
             });
             state.photos = next;
             emit();
@@ -579,6 +657,12 @@
       }
     }
     return photosNewest();
+  }
+
+  /** 다른 탭·기기에서 사진이 바뀌었을 때 이 기기 저장소를 다시 읽습니다. */
+  function reloadPhotosLocal() {
+    state.photos = readPhotosLocal();
+    emit();
   }
 
   function persist() {
@@ -1182,7 +1266,7 @@
   function resetSample() { replaceAll(buildSample()); }
   function clearAll() {
     const s = state.data.settings;
-    Object.keys(state.photos).forEach(iso => deletePhoto(iso));
+    Object.keys(state.photos).forEach(id => deletePhotoById(id));
     replaceAll({ settings: s, tasks: [] });
   }
 
@@ -1259,11 +1343,17 @@
     undoRoutineFromDelete: undoRoutineFromDelete,
     updateSettings: updateSettings,
     photoFor: photoFor,
+    photosFor: photosFor,
+    photoById: photoById,
     photosInMonth: photosInMonth,
+    addPhoto: addPhoto,
+    updatePhoto: updatePhoto,
     setPhoto: setPhoto,
     deletePhoto: deletePhoto,
+    deletePhotoById: deletePhotoById,
     loadPhotos: loadPhotos,
     loadAllPhotos: loadAllPhotos,
+    reloadPhotosLocal: reloadPhotosLocal,
     photosNewest: photosNewest,
     replaceAll: replaceAll,
     resetSample: resetSample,

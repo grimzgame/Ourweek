@@ -22,8 +22,8 @@ service cloud.firestore {
       allow read, write: if allowedEmail() && roomId == 'our-week';
     }
 
-    // 하루 한 장 사진: 날짜별 문서로 나눠 저장합니다.
-    // (메인 문서에 몰아넣으면 1MB 문서 제한에 걸립니다.)
+    // 사진: 사진 한 장 = 문서 하나 (id 는 'YYYY-MM-DD-<무작위>', 예전 v27 이하는 id 가 날짜).
+    // (메인 문서에 몰아넣으면 1MB 문서 제한에 걸립니다. 사진마다 문서를 나눠 여러 장을 담습니다.)
     match /planners/{roomId}/photos/{dateId} {
       allow read, write: if allowedEmail() && roomId == 'our-week';
     }

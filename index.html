@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="27" />
+<meta name="app-build" content="28" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=27" />
+<link rel="stylesheet" href="css/styles.css?v=28" />
 </head>
 <body>
 <div id="app">
@@ -73,16 +73,15 @@
       <div class="month-weekdays" id="monthWeekdays"></div>
       <div class="month-grid" id="monthGrid"></div>
     </section>
-    <p class="month-hint" id="monthHint">날짜를 누르면 그날 사진과 일정이 아래에 펼쳐져요</p>
+    <p class="month-hint" id="monthHint">날짜를 누르면 그날 일정이 아래에 펼쳐져요</p>
 
-    <section class="day-inline" id="dayPanel" aria-label="선택한 날짜의 사진과 일정" hidden>
+    <section class="day-inline" id="dayPanel" aria-label="선택한 날짜의 일정" hidden>
       <div class="day-inline-head">
         <div class="day-inline-heading">
           <h2 class="day-inline-title" id="dayPanelTitle">12월 1일 (화)</h2>
           <span class="day-inline-sub" id="dayPanelSub"></span>
         </div>
       </div>
-      <div class="day-photo" id="dayPhoto"></div>
       <ul class="tasks day-inline-list" id="dayPanelList"></ul>
       <p class="day-add-hint" id="dayPanelHint"></p>
       <div class="day-inline-foot">
@@ -91,7 +90,22 @@
       </div>
     </section>
 
-    <section class="album" id="album" hidden aria-label="앨범"></section>
+    <section class="album" id="album" hidden aria-label="앨범">
+      <div class="month-weekdays" id="albumWeekdays"></div>
+      <div class="month-grid album-cal" id="albumGrid"></div>
+      <p class="month-hint album-hint" id="albumHint">날짜를 누르면 그날 사진이 아래에 펼쳐져요</p>
+
+      <section class="album-day" id="albumDay" aria-label="선택한 날짜의 사진" hidden>
+        <div class="album-day-head">
+          <div class="album-day-heading">
+            <h2 class="album-day-title" id="albumDayTitle">12월 4일 (금)</h2>
+            <span class="album-day-sub" id="albumDaySub"></span>
+          </div>
+          <button class="album-add" id="albumAddBtn" type="button">＋ 사진 추가</button>
+        </div>
+        <div class="album-photos" id="albumDayGrid"></div>
+      </section>
+    </section>
 
     <p class="hint" id="mainHint">
       요일 옆 <kbd>＋</kbd> 로 일정 추가 · 끌어서 옮기기 · 모바일은 길게 눌러 끌기
@@ -256,7 +270,10 @@
   </div>
   <div class="viewer-foot">
     <span class="sheet-meta" id="viewerMeta"></span>
-    <button class="ghost-btn" id="viewerGotoMonth" type="button">월간에서 보기</button>
+    <div class="viewer-nav">
+      <button class="ghost-btn viewer-nav-btn" id="viewerPrev" type="button" aria-label="이전 사진">‹</button>
+      <button class="ghost-btn viewer-nav-btn" id="viewerNext" type="button" aria-label="다음 사진">›</button>
+    </div>
   </div>
 </section>
 
@@ -288,7 +305,7 @@
     </div>
   </div>
 </section>
-<input type="file" id="photoInput" accept="image/*" hidden />
+<input type="file" id="photoInput" accept="image/*" multiple hidden />
 
 <!-- 설정 시트 -->
 <div class="backdrop" id="settingsBackdrop" hidden></div>
@@ -395,8 +412,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=27"></script>
-<script src="js/store.js?v=27"></script>
-<script src="js/app.js?v=27"></script>
+<script src="firebase-config.js?v=28"></script>
+<script src="js/store.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>

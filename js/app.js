@@ -14,9 +14,11 @@
   const ROUTINE_LABEL = { weekly: '매주', monthly: '매달' };
 
   const view = {
-    mode: 'week',        // 'week' | 'month'
+    mode: 'week',        // 'week' | 'month' | 'album'
     anchor: null,        // 주간 뷰의 첫 날
     monthAnchor: null,   // 월간 뷰의 1일
+    albumAnchor: null,   // 앨범 달력의 1일
+    albumIso: null,      // 앨범에서 고른 날짜
     filter: 'all',
     sheetId: null,
     sheetNew: null,     // 새 일정 시트 { date, routine }
@@ -28,11 +30,12 @@
     deletePrompt: null, // 루틴 삭제 질문 { id, occIso }
     photoIso: null,    // 사진을 넣으려는 날짜
     cropOpen: false,
-    viewerIso: null,     // 앨범에서 크게 보고 있는 사진의 날짜
+    viewerPhotoId: null,   // 크게 보고 있는 사진
+    viewerList: [],        // 크게 볼 때 넘겨볼 그 날짜의 사진들
   };
 
   const el = {};
-  const BUILD = '27';
+  const BUILD = '28';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -272,18 +275,19 @@
   /* ═══════════════ DOM 캐시 ═══════════════ */
 
   const IDS = [
-    'topbar', 'album', 'mainHint',
+    'topbar', 'album', 'mainHint', 'albumWeekdays', 'albumGrid', 'albumHint',
+    'albumDay', 'albumDayTitle', 'albumDaySub', 'albumDayGrid', 'albumAddBtn',
     'jumpBackdrop', 'jumpSheet', 'jumpClose', 'jumpPrevYear', 'jumpNextYear',
     'jumpYearLabel', 'jumpGrid', 'jumpMeta',
     'viewerBackdrop', 'viewer', 'viewerTitle', 'viewerFrame', 'viewerText', 'viewerMeta',
-    'viewerGotoMonth', 'viewerClose',
+    'viewerPrev', 'viewerNext', 'viewerClose',
     'appTitle', 'ddayBadge', 'ddayLabel', 'ddayValue', 'prevWeek', 'nextWeek', 'monthLabel',
     'viewTabs', 'syncBtn', 'syncDot', 'syncText', 'settingsBtn', 'demoBanner', 'bannerSetup', 'bannerClose',
     'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint',
     'sheetBackdrop', 'sheet', 'sheetTitle', 'sheetClose', 'sheetTime', 'sheetWho', 'sheetMemo',
     'sheetWeekly', 'sheetMonthly', 'routineChecks', 'colorHint',
     'quickMoves', 'quickDate', 'quickHint', 'sheetMeta', 'sheetDelete', 'sheetSave', 'sheetMoveField',
-    'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList', 'dayPhoto',
+    'dayPanel', 'dayPanelTitle', 'dayPanelSub', 'dayPanelList',
     'dayPanelHint', 'dayPanelMeta', 'dayPanelGotoWeek',
     'photoInput', 'cropBackdrop', 'cropSheet', 'cropClose', 'cropStage', 'cropCanvas',
     'cropZoom', 'cropMeta', 'cropCancel', 'cropApply',
@@ -321,7 +325,9 @@
     if (!data) return;
     if (!view.anchor) view.anchor = U.startOfWeek(U.todayISO(), data.settings.weekStart);
     if (!view.monthAnchor) view.monthAnchor = U.startOfMonth(U.todayISO());
+    if (!view.albumAnchor) view.albumAnchor = view.monthAnchor || U.startOfMonth(U.todayISO());
     if (view.mode === 'month' && !view.dayIso) view.dayIso = U.todayISO();
+    if (view.mode === 'album' && !view.albumIso) view.albumIso = U.todayISO();
 
     renderHeader(data);
     renderTabs();
@@ -376,7 +382,8 @@
 
   function renderMonthLabel() {
     if (view.mode === 'album') {
-      el.monthLabel.textContent = '앨범';
+      const ad = U.parseISO(view.albumAnchor || view.monthAnchor || U.todayISO());
+      el.monthLabel.textContent = ad.getFullYear() + '년 ' + (ad.getMonth() + 1) + '월';
       return;
     }
     if (view.mode === 'month') {
@@ -412,8 +419,7 @@
     el.month.hidden = !month;
     el.album.hidden = !album;
     el.weekStrip.hidden = !week;
-    /* 앨범은 달과 상관없이 모아 보는 화면 — 연·월 이동과 플래너 안내 글자를 숨깁니다 */
-    if (el.topbar) el.topbar.classList.toggle('is-album', album);
+    /* 앨범도 달력이므로 연·월 이동(‹ 2026년 12월 ›)을 그대로 씁니다. 플래너 안내 글자만 숨김 */
     if (el.mainHint) el.mainHint.hidden = album;
     if (el.monthHint) el.monthHint.hidden = album;
   }
@@ -542,8 +548,12 @@
 
   function monthCells() {
     const data = S.get();
-    const ws = data.settings.weekStart;
-    const first = view.monthAnchor;
+    return monthCellsFor(view.monthAnchor, data.settings.weekStart);
+  }
+
+  /** 그 달 1일이 든 주부터 마지막 날이 든 주까지의 날짜 목록 */
+  function monthCellsFor(first, weekStart) {
+    const ws = weekStart;
     const gridStart = U.startOfWeek(first, ws);
     const dim = U.daysInMonth(first);
     const firstDow = U.parseISO(first).getDay();
@@ -581,9 +591,6 @@
   }
 
   function renderMonth(data) {
-    // 그 달의 사진만 불러옵니다 (Firebase 모드에서 달을 넘길 때 다시 구독)
-    S.loadPhotos(view.monthAnchor);
-
     const names = data.settings.weekStart === 'sun'
       ? ['일', '월', '화', '수', '목', '금', '토']
       : ['월', '화', '수', '목', '금', '토', '일'];
@@ -599,7 +606,6 @@
       const dow = d.getDay();
       const inMonth = d.getMonth() === monthNum;
       const all = withAnniversaries(iso).filter(t => isVisible(t, iso));
-      const photo = S.photoFor(iso);
       const holiday = S.holidayFor(iso);
       const cls = ['mcell'];
       if (!inMonth) cls.push('is-out');
@@ -608,7 +614,6 @@
       if (dow === 0) cls.push('is-sun');
       if (dow === 6) cls.push('is-sat');
       if (holiday) cls.push('is-holiday');
-      if (photo) cls.push('has-photo');
 
       // 월간 칸은 좁아서 생일은 '🎂 희찬' 처럼 짧게 (마우스를 올리면 전체 문구)
       const chips = all.slice(0, max).map(t =>
@@ -619,8 +624,7 @@
       const more = all.length > max ? '<span class="chip-more">+' + (all.length - max) + '</span>' : '';
 
       return '<button class="' + cls.join(' ') + '" type="button" data-month-day="' + iso + '"' +
-        ' aria-label="' + formatDate(iso) + (holiday ? ' · ' + esc(holiday) : '') + ' · 일정 ' + all.length + '개' + (photo ? ' · 사진' : '') + '">' +
-        (photo ? '<img class="mcell-photo" src="' + photo.imageDataUrl + '" alt="" aria-hidden="true" />' : '') +
+        ' aria-label="' + formatDate(iso) + (holiday ? ' · ' + esc(holiday) : '') + ' · 일정 ' + all.length + '개">' +
         '<span class="mcell-top"><span class="mcell-num">' + d.getDate() + '</span>' +
         (all.length ? '<span class="mcell-count">' + all.length + '</span>' : '') + '</span>' +
         (holiday ? '<span class="mcell-holiday">' + esc(holiday) + '</span>' : '') +
@@ -632,111 +636,157 @@
     requestAnimationFrame(() => fitChipTexts(el.monthGrid));
   }
 
-  /* ═══════════════ 앨범 (담긴 사진을 달별로 모아 보기) ═══════════════ */
+  /* ═══════════════ 앨범 (사진 달력 · 날짜별 여러 장) ═══════════════ */
 
   const ALBUM_CAMERA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"' +
     ' stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
     '<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.2"/>' +
     '<path d="M8 5l1.4-2h5.2L16 5"/></svg>';
 
-  /** 앨범에 담을 사진 — 날짜 최신순 (Firebase 모드에서는 전체 구독을 시작합니다) */
-  function albumItems() {
-    if (typeof S.loadAllPhotos === 'function') return S.loadAllPhotos() || [];
-    if (typeof S.photosNewest === 'function') return S.photosNewest();
-    return [];
+  function renderAlbumWeekdays(data) {
+    if (!el.albumWeekdays) return;
+    const names = data.settings.weekStart === 'sun'
+      ? ['일', '월', '화', '수', '목', '금', '토']
+      : ['월', '화', '수', '목', '금', '토', '일'];
+    el.albumWeekdays.innerHTML = names.map(n =>
+      '<span class="mw-name' + (n === '일' || n === '토' ? ' is-weekend' : '') + '">' + n + '</span>').join('');
   }
 
-  function renderAlbum() {
-    if (!el.album) return;
-    const items = albumItems();
+  /** 앨범 = 사진 달력. 날짜 칸에는 그날 대표 사진과 장수 뱃지, 아래에는 고른 날의 사진 전부. */
+  function renderAlbum(data) {
+    if (!el.album || !el.albumGrid) return;
+    if (!view.albumAnchor) view.albumAnchor = view.monthAnchor || U.startOfMonth(U.todayISO());
+    // 그 달 사진만 불러옵니다 (Firebase 모드에서 달을 넘길 때 다시 구독)
+    S.loadPhotos(view.albumAnchor);
 
-    if (!items.length) {
-      el.album.innerHTML =
-        '<div class="album-empty">' +
-          '<span class="album-empty-mark" aria-hidden="true">' + ALBUM_CAMERA + '</span>' +
-          '<strong>아직 담긴 사진이 없어요</strong>' +
-          '<p>월간에서 날짜를 눌러 하루 한 장씩 올려보세요</p>' +
-          '<button class="primary-btn album-empty-btn" type="button" data-album-goto-month>월간으로 가기</button>' +
-        '</div>';
+    renderAlbumWeekdays(data);
+
+    const today = U.todayISO();
+    const monthNum = U.parseISO(view.albumAnchor).getMonth();
+    let monthCount = 0;
+
+    el.albumGrid.innerHTML = monthCellsFor(view.albumAnchor, data.settings.weekStart).map(iso => {
+      const d = U.parseISO(iso);
+      const dow = d.getDay();
+      const inMonth = d.getMonth() === monthNum;
+      const photos = S.photosFor(iso);
+      const holiday = S.holidayFor(iso);
+      if (inMonth) monthCount += photos.length;
+      const cover = photos[0];
+      const cls = ['acell'];
+      if (!inMonth) cls.push('is-out');
+      if (iso === today) cls.push('is-today');
+      if (view.albumIso === iso) cls.push('is-selected');
+      if (dow === 0 || holiday) cls.push('is-sun');
+      if (dow === 6) cls.push('is-sat');
+      if (photos.length) cls.push('has-photo');
+
+      return '<button class="' + cls.join(' ') + '" type="button" data-album-day="' + iso + '"' +
+        ' aria-label="' + formatDate(iso) + (holiday ? ' · ' + esc(holiday) : '') + ' · 사진 ' + photos.length + '장">' +
+        (cover ? '<img class="acell-photo" src="' + cover.imageDataUrl + '" alt="" loading="lazy" />' : '') +
+        '<span class="acell-num">' + d.getDate() + '</span>' +
+        (photos.length > 1 ? '<span class="acell-badge">' + photos.length + '</span>' : '') +
+      '</button>';
+    }).join('');
+
+    if (el.albumHint) {
+      el.albumHint.textContent = monthCount
+        ? '이 달 사진 ' + monthCount + '장 · 날짜를 누르면 그날 사진이 아래에 펼쳐져요'
+        : '아직 담긴 사진이 없어요 · 날짜를 눌러 여러 장을 한 번에 담아보세요';
+    }
+
+    renderAlbumDay();
+  }
+
+  function renderAlbumDay() {
+    if (!el.albumDay) return;
+    const iso = view.albumIso;
+    if (!U.isISO(iso)) { el.albumDay.hidden = true; return; }
+    el.albumDay.hidden = false;
+    const photos = S.photosFor(iso);
+    el.albumDayTitle.textContent = formatDate(iso);
+    el.albumDaySub.textContent = photos.length ? photos.length + '장' : '';
+
+    if (!photos.length) {
+      el.albumDayGrid.innerHTML =
+        '<button class="aphoto-empty" type="button" data-photo-add="' + iso + '">' +
+          '<span class="aphoto-empty-mark" aria-hidden="true">' + ALBUM_CAMERA + '</span>' +
+          '<span class="aphoto-empty-text"><strong>이 날 담긴 사진이 없어요</strong>' +
+            '<span>사진 여러 장을 한 번에 담을 수 있어요</span></span>' +
+          '<span class="aphoto-empty-plus" aria-hidden="true">＋</span>' +
+        '</button>';
       return;
     }
 
-    /* 사진이 있는 날만, 최신 날짜부터 달별로 묶습니다. */
-    const groups = [];
-    let cur = null;
-    items.forEach(item => {
-      const key = item.iso.slice(0, 7);
-      if (!cur || cur.key !== key) {
-        cur = { key: key, photos: [] };
-        groups.push(cur);
-      }
-      cur.photos.push(item);
-    });
-
-    el.album.innerHTML =
-      '<div class="album-summary"><strong>사진 ' + items.length + '장</strong>' +
-        '<span>' + groups.length + '개월</span></div>' +
-      groups.map(group => {
-        const gd = U.parseISO(group.key + '-01');
-        return '<section class="album-group">' +
-          '<header class="album-group-head">' +
-            '<span class="album-month">' + gd.getFullYear() + '년 ' + (gd.getMonth() + 1) + '월</span>' +
-            '<span class="album-count">' + group.photos.length + '장</span>' +
-          '</header>' +
-          '<div class="album-grid">' + group.photos.map(photo => {
-            const pd = U.parseISO(photo.iso);
-            const cap = String(photo.caption || '').trim();
-            return '<button class="album-cell" type="button" data-album-photo="' + photo.iso + '"' +
-              ' aria-label="' + esc(formatDate(photo.iso) + (cap ? ' · ' + cap : '') + ' 사진 크게 보기') + '">' +
-              '<img src="' + photo.imageDataUrl + '" alt="" loading="lazy" />' +
-              '<span class="album-date">' + (pd.getMonth() + 1) + '.' + pd.getDate() + '</span>' +
-            '</button>';
-          }).join('') + '</div>' +
-        '</section>';
-      }).join('');
+    el.albumDayGrid.innerHTML = photos.map((p, i) => {
+      const cap = String(p.caption || '').trim();
+      return '<figure class="aphoto" data-photo-id="' + p.id + '">' +
+        '<button class="aphoto-open" type="button" data-photo-open="' + p.id + '"' +
+          ' aria-label="' + esc(formatDate(iso) + (cap ? ' · ' + cap : '') + ' 사진 크게 보기 (' + (i + 1) + '/' + photos.length + ')') + '">' +
+          '<img src="' + p.imageDataUrl + '" alt="" loading="lazy" />' +
+        '</button>' +
+        '<button class="aphoto-del" type="button" data-photo-del="' + p.id + '" aria-label="사진 삭제" title="사진 삭제">×</button>' +
+      '</figure>';
+    }).join('');
   }
 
-  /* ── 앨범 사진 크게 보기 ── */
-
-  function openViewer(iso) {
+  /** 앨범에서 날짜를 고릅니다 (다른 달이면 달력도 그 달로). */
+  function selectAlbumDay(iso) {
     if (!U.isISO(iso)) return;
-    const photo = S.photoFor(iso);
+    if (String(iso).slice(0, 7) !== String(view.albumAnchor || '').slice(0, 7)) {
+      view.albumAnchor = U.startOfMonth(iso);
+    }
+    view.mode = 'album';
+    view.albumIso = iso;
+    render();
+    if (!el.albumDay) return;
+    requestAnimationFrame(() => {
+      try { el.albumDay.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    });
+  }
+
+  /* ── 앨범 사진 크게 보기 (그 날짜의 사진을 넘겨 볼 수 있게) ── */
+
+  function openViewer(photoId) {
+    const photo = S.photoById(photoId);
     if (!photo) return;
-    view.viewerIso = iso;
-    const dateLabel = formatDate(iso);
+    view.viewerList = S.photosFor(photo.iso).map(p => p.id);
+    if (view.viewerList.indexOf(photoId) < 0) view.viewerList = [photoId];
+    view.viewerPhotoId = photoId;
+    showViewerPhoto();
+    showModal(el.viewer, el.viewerBackdrop);
+  }
+
+  function showViewerPhoto() {
+    const id = view.viewerPhotoId;
+    const photo = id ? S.photoById(id) : null;
+    if (!photo) { closeViewer(); return; }
+    const list = view.viewerList && view.viewerList.length ? view.viewerList : [id];
+    const at = Math.max(0, list.indexOf(id));
+    const dateLabel = formatDate(photo.iso);
     el.viewerTitle.textContent = dateLabel;
     el.viewerFrame.innerHTML = '<img src="' + photo.imageDataUrl + '" alt="' + esc(dateLabel) + ' 사진" />';
     const cap = String(photo.caption || '').trim();
     el.viewerText.innerHTML = cap
       ? '<span class="viewer-cap-label">한 줄 기록</span><p class="viewer-caption">' + esc(cap) + '</p>'
       : '';
-    if (el.viewerMeta) el.viewerMeta.textContent = '';
-    showModal(el.viewer, el.viewerBackdrop);
+    if (el.viewerMeta) el.viewerMeta.textContent = list.length > 1 ? (at + 1) + ' / ' + list.length : '';
+    if (el.viewerPrev) el.viewerPrev.disabled = list.length < 2;
+    if (el.viewerNext) el.viewerNext.disabled = list.length < 2;
+  }
+
+  function stepViewer(delta) {
+    const list = view.viewerList || [];
+    if (list.length < 2) return;
+    const at = list.indexOf(view.viewerPhotoId);
+    view.viewerPhotoId = list[(at + delta + list.length) % list.length];
+    showViewerPhoto();
   }
 
   function closeViewer() {
-    view.viewerIso = null;
+    view.viewerPhotoId = null;
+    view.viewerList = [];
     hideModal(el.viewer, el.viewerBackdrop);
-  }
-
-  /** 사진을 보던 자리에서 그 날짜가 선택된 월간으로 넘어갑니다. */
-  function viewerGotoMonth() {
-    const iso = view.viewerIso;
-    if (!U.isISO(iso)) return;
-    closeViewer();
-    view.mode = 'month';
-    view.monthAnchor = U.startOfMonth(iso);
-    view.dayIso = iso;
-    render();
-    requestAnimationFrame(() => {
-      try { if (el.dayPanel) el.dayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
-    });
-  }
-
-  function goMonthFromAlbum() {
-    view.mode = 'month';
-    if (!view.dayIso) view.dayIso = U.todayISO();
-    render();
   }
 
   function renderGate() {
@@ -1158,8 +1208,6 @@
     el.dayPanelSub.innerHTML = (holiday ? '<span class="day-holiday-inline">' + esc(holiday) + '</span>' : '') +
       (all.length ? all.length + '개 · ' + doneCount + '개 완료' : '아직 비어 있어요');
 
-    renderDayPhoto(iso);
-
     /* 월간은 보기 전용: 체크·추가 없이 컬러 라벨로만 보여줍니다. */
     const rowsHtml = shown.map(t => {
       if (t.virtual) {
@@ -1211,66 +1259,95 @@
     });
   }
 
-  /* ── 하루 한 장 사진 ── */
+  /* ── 사진 담기 (한 장은 자르기, 여러 장은 한 번에) ── */
 
-  function renderDayPhoto(iso) {
-    if (!el.dayPhoto) return;
-    const photo = S.photoFor(iso);
-    const dateLabel = formatDate(iso);
-    if (!photo) {
-      el.dayPhoto.innerHTML =
-        '<button class="photo-empty" type="button" data-photo-add="' + iso + '">' +
-          '<span class="photo-empty-mark" aria-hidden="true">' +
-            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-            '<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8 5l1.4-2h5.2L16 5"/></svg>' +
-          '</span>' +
-          '<span class="photo-empty-text"><strong>이 날 사진 한 장</strong><span>기억해두고 싶은 장면을 넣어보세요</span></span>' +
-          '<span class="photo-empty-plus" aria-hidden="true">＋</span>' +
-        '</button>';
-      return;
-    }
-    el.dayPhoto.innerHTML =
-      '<figure class="photo-card">' +
-        '<div class="photo-frame">' +
-          '<img class="photo-img" src="' + photo.imageDataUrl + '" alt="' + esc(dateLabel) + ' 사진" />' +
-        '</div>' +
-        '<figcaption class="photo-side">' +
-          '<span class="photo-label">한 줄 기록</span>' +
-          '<input class="photo-caption" id="dayPhotoCaption" type="text" maxlength="80" ' +
-            'value="' + esc(photo.caption || '') + '" placeholder="오늘을 한 줄로 남겨보세요" ' +
-            'aria-label="사진 한 줄 기록" enterkeyhint="done" />' +
-          '<div class="photo-actions">' +
-            '<button class="text-btn" type="button" data-photo-replace="' + iso + '">사진 바꾸기</button>' +
-            '<button class="text-btn photo-delete" type="button" data-photo-delete="' + iso + '">삭제</button>' +
-          '</div>' +
-        '</figcaption>' +
-      '</figure>';
-  }
-
-  /* 사진 고르기 → 자르기 → 저장 */
+  /** 사진 고르기 → 여러 장이면 각각 정사각으로 담고, 한 장이면 자르기 시트로. */
   function pickPhoto(iso) {
     if (!el.photoInput) return;
-    view.photoIso = iso || view.dayIso || U.todayISO();
+    view.photoIso = iso || view.albumIso || U.todayISO();
     try { el.photoInput.value = ''; } catch (e) {}
     el.photoInput.click();
   }
 
   const crop = { iso: '', img: null, zoom: 1, ox: 0, oy: 0, drag: null };
 
+  function readImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { reject(new Error('image')); };
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = function () { reject(new Error('read')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /** 가운데를 정사각으로 잘라 720px · JPEG 로 담습니다 (여러 장 담을 때 쓰는 기본값). */
+  function squareDataUrl(img) {
+    if (!img || !img.width || !img.height) return '';
+    const attempts = [[720, 0.82], [720, 0.72], [640, 0.76], [560, 0.72]];
+    let best = '';
+    const side = Math.min(img.width, img.height);
+    for (let i = 0; i < attempts.length; i++) {
+      const out = attempts[i][0];
+      const quality = attempts[i][1];
+      const cv = document.createElement('canvas');
+      cv.width = out; cv.height = out;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, out, out);
+      const sx = (img.width - side) / 2;
+      const sy = (img.height - side) / 2;
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+      best = cv.toDataURL('image/jpeg', quality);
+      if (best.length <= 140 * 1024) break;
+    }
+    return best;
+  }
+
+  function addPhotoFiles(iso, files) {
+    const total = files.length;
+    const added = [];
+    toast('사진 담는 중… 0/' + total);
+    (async function () {
+      for (let i = 0; i < total; i++) {
+        try {
+          const img = await readImageFile(files[i]);
+          const url = squareDataUrl(img);
+          if (url) {
+            const p = S.addPhoto(iso, { imageDataUrl: url });
+            if (p) added.push(p.id);
+          }
+        } catch (err) {
+          // 열지 못한 파일은 건너뜁니다 (HEIC 등 브라우저가 못 읽는 사진)
+        }
+        if (i + 1 < total) toast('사진 담는 중… ' + (i + 1) + '/' + total);
+      }
+      if (!added.length) { toast('사진을 담지 못했어요'); return; }
+      view.albumIso = iso;
+      view.albumAnchor = U.startOfMonth(iso);
+      render();
+      toast('사진 ' + added.length + '장 추가!', '취소', function () {
+        added.forEach(function (id) { S.deletePhotoById(id); });
+      });
+    })();
+  }
+
   function onPhotoChosen(e) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const iso = view.photoIso || view.dayIso || U.todayISO();
-    if (!/^image\//.test(file.type || '')) { toast('사진 파일만 넣을 수 있어요'); return; }
-    const reader = new FileReader();
-    reader.onload = function () {
-      const img = new Image();
-      img.onload = function () { openCrop(iso, img); };
-      img.onerror = function () { toast('이 사진은 열지 못했어요'); };
-      img.src = String(reader.result || '');
-    };
-    reader.onerror = function () { toast('사진을 읽지 못했어요'); };
-    reader.readAsDataURL(file);
+    const picked = Array.prototype.slice.call((e.target && e.target.files) || []);
+    if (!picked.length) return;
+    const iso = view.photoIso || view.albumIso || U.todayISO();
+    const files = picked.filter(function (f) { return /^image\//.test(f.type || ''); });
+    if (!files.length) { toast('사진 파일만 넣을 수 있어요'); return; }
+    if (files.length === 1) {
+      readImageFile(files[0]).then(function (img) { openCrop(iso, img); })
+        .catch(function () { toast('이 사진은 열지 못했어요'); });
+      return;
+    }
+    addPhotoFiles(iso, files);
   }
 
   function openCrop(iso, img) {
@@ -1363,13 +1440,13 @@
     const iso = crop.iso;
     const url = cropExport();
     if (!iso || !url) { closeCrop(); return; }
-    const prev = S.photoFor(iso);
-    const prevCopy = prev ? { imageDataUrl: prev.imageDataUrl, caption: prev.caption } : null;
-    S.setPhoto(iso, { imageDataUrl: url });
+    const photo = S.addPhoto(iso, { imageDataUrl: url });
     closeCrop();
-    toast('사진 추가!', '취소', function () {
-      if (prevCopy) S.setPhoto(iso, prevCopy); else S.deletePhoto(iso);
-    });
+    if (!photo) { toast('사진을 담지 못했어요'); return; }
+    view.albumIso = iso;
+    view.albumAnchor = U.startOfMonth(iso);
+    render();
+    toast('사진 추가!', '취소', function () { S.deletePhotoById(photo.id); });
   }
 
   /* ═══════════════ 설정 ═══════════════ */
@@ -1712,12 +1789,30 @@
       setMode(b.getAttribute('data-view'));
     });
 
-    /* 앨범: 사진을 누르면 크게 보기 · 비었으면 월간으로 */
+    /* 앨범: 날짜 칸 → 그날 사진 · 사진 → 크게 보기 · ＋ → 여러 장 담기 · × → 삭제 */
     on(el.album, 'click', e => {
-      if (e.target.closest('[data-album-goto-month]')) { goMonthFromAlbum(); return; }
-      const cell = e.target.closest('[data-album-photo]');
-      if (cell) openViewer(cell.getAttribute('data-album-photo'));
+      // 좌우로 쓸어 넘긴 직후의 누르기는 무시합니다 (달 넘기기 vs 날짜 고르기)
+      if (Date.now() - monthSwipe.firedAt < 400) return;
+      const add = e.target.closest('[data-photo-add]');
+      if (add) { pickPhoto(add.getAttribute('data-photo-add') || view.albumIso); return; }
+      const del = e.target.closest('[data-photo-del]');
+      if (del) {
+        if (!armButton(del, '삭제?')) return;
+        const id = del.getAttribute('data-photo-del');
+        const prev = S.photoById(id);
+        if (!prev) return;
+        S.deletePhotoById(id);
+        toast('사진 삭제!', '취소', function () {
+          S.addPhoto(prev.iso, { imageDataUrl: prev.imageDataUrl, caption: prev.caption });
+        });
+        return;
+      }
+      const open = e.target.closest('[data-photo-open]');
+      if (open) { openViewer(open.getAttribute('data-photo-open')); return; }
+      const cell = e.target.closest('[data-album-day]');
+      if (cell) selectAlbumDay(cell.getAttribute('data-album-day'));
     });
+    bindTap(el.albumAddBtn, () => pickPhoto(view.albumIso || U.todayISO()));
 
     /* 앨범 사진 크게 보기 */
     bindTap(el.viewerClose, closeViewer);
@@ -1725,7 +1820,8 @@
       if (Date.now() - lastModalOpenedAt < 400) return;
       closeViewer();
     });
-    bindTap(el.viewerGotoMonth, viewerGotoMonth);
+    bindTap(el.viewerPrev, () => stepViewer(-1));
+    bindTap(el.viewerNext, () => stepViewer(1));
 
     /* 연·월 바로 가기 (날짜 글자를 길게 누르면) */
     bindTap(el.jumpClose, closeJump);
@@ -1802,7 +1898,7 @@
       b.classList.add('is-active');
     });
 
-    /* 월간: 날짜 누르기 → 아래 패널에 그날 사진·일정 */
+    /* 월간: 날짜 누르기 → 아래 패널에 그날 일정 */
     on(el.monthGrid, 'click', e => {
       // 좌우로 쓸어 넘긴 직후의 누르기는 무시합니다 (달 넘기기 vs 날짜 고르기)
       if (Date.now() - monthSwipe.firedAt < 400) return;
@@ -1811,34 +1907,8 @@
       selectDay(cell.getAttribute('data-month-day'));
     });
 
-    /* 주간·월간: 좌우로 쓸어 넘겨 다음 주/달 · 이전 주/달 */
+    /* 주간·월간·앨범: 좌우로 쓸어 넘겨 다음 주/달 · 이전 주/달 */
     bindSwipes();
-
-    /* 월간 아래 패널은 보기 전용 — 사진 넣기/바꾸기/삭제와 한 줄 기록만 합니다. */
-    on(el.dayPhoto, 'click', e => {
-      const iso = view.dayIso;
-      if (!iso) return;
-      if (e.target.closest('[data-photo-add]') || e.target.closest('[data-photo-replace]')) {
-        pickPhoto(iso);
-        return;
-      }
-      const del = e.target.closest('[data-photo-delete]');
-      if (del) {
-        if (!armButton(del, '정말 지울까요?')) return;
-        const prev = S.deletePhoto(iso);
-        if (prev) toast('사진 삭제!', '취소', function () { S.setPhoto(iso, prev); });
-      }
-    });
-    on(el.dayPhoto, 'change', e => {
-      if (!e.target.matches || !e.target.matches('#dayPhotoCaption')) return;
-      const iso = view.dayIso;
-      if (!iso) return;
-      S.setPhoto(iso, { caption: e.target.value });
-    });
-    on(el.dayPhoto, 'keydown', e => {
-      if (!e.target.matches || !e.target.matches('#dayPhotoCaption')) return;
-      if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
-    });
 
     /* 사진 자르기 */
     on(el.photoInput, 'change', onPhotoChosen);
@@ -2050,11 +2120,7 @@
     /* 로컬 모드 다른 탭 동기화 */
     window.addEventListener('storage', e => {
       if (e.key === 'couple-planner.photos.v1') {
-        try {
-          const photos = JSON.parse(e.newValue || '{}') || {};
-          S.state.photos = photos;
-          render();
-        } catch (err) { /* 무시 */ }
+        try { S.reloadPhotosLocal(); } catch (err) { /* 무시 */ }
         return;
       }
       if (e.key !== 'couple-planner.v1' || S.state.mode !== 'local') return;
@@ -2075,6 +2141,7 @@
   function swipeBlocked(kind) {
     if (kind === 'month' && view.mode !== 'month') return true;
     if (kind === 'week' && view.mode !== 'week') return true;
+    if (kind === 'album' && view.mode !== 'album') return true;
     // 길게 눌러 일정을 옮기는 중에는 넘기지 않습니다
     // (누르고 있기만 하는 중(drag.tx)은 아직 드래그가 아니므로 허용 —
     //  손가락이 가로로 움직이면 드래그 대기 자체가 취소됩니다)
@@ -2083,7 +2150,7 @@
     // 시트·모달이 떠 있을 때도 넘기지 않습니다
     if (document.documentElement.classList.contains('modal-open')) return true;
     if (view.sheetId || view.deletePrompt || view.movePrompt || view.settingsOpen || view.cropOpen) return true;
-    if (view.viewerIso) return true;
+    if (view.viewerPhotoId) return true;
     return false;
   }
 
@@ -2116,6 +2183,7 @@
   function bindSwipes() {
     bindSwipe(el.month, 'month');
     bindSwipe(el.week, 'week');
+    bindSwipe(el.album, 'album');
   }
 
   /* ═══════════════ 이동/전환 ═══════════════ */
@@ -2130,6 +2198,7 @@
 
   /** 지금 보고 있는 달 — 주간이 두 달에 걸치면 오늘이 든 달, 아니면 그 주의 첫 달 */
   function viewingMonthISO() {
+    if (view.mode === 'album') return view.albumAnchor || U.startOfMonth(U.todayISO());
     if (view.mode === 'month') return view.monthAnchor;
     if (view.mode !== 'week' || !view.anchor) return U.startOfMonth(U.todayISO());
     const today = U.todayISO();
@@ -2175,10 +2244,13 @@
     renderJumpGrid();
   }
 
-  /** 고른 달로 바로 이동 — 주간이면 그 달 1일이 든 주, 월간이면 그 달과 1일. */
+  /** 고른 달로 바로 이동 — 주간이면 그 달 1일이 든 주, 월간·앨범이면 그 달과 1일. */
   function jumpToMonth(iso) {
     if (!U.isISO(iso)) return;
-    if (view.mode === 'month') {
+    if (view.mode === 'album') {
+      view.albumAnchor = U.startOfMonth(iso);
+      view.albumIso = iso;
+    } else if (view.mode === 'month') {
       view.monthAnchor = U.startOfMonth(iso);
       view.dayIso = iso;
     } else {
@@ -2226,6 +2298,11 @@
   }
 
   function stepBack(back) {
+    if (view.mode === 'album') {
+      view.albumAnchor = U.startOfMonth(U.addMonthsISO(view.albumAnchor, back ? -1 : 1));
+      render();
+      return;
+    }
     if (view.mode === 'month') {
       view.monthAnchor = U.startOfMonth(U.addMonthsISO(view.monthAnchor, back ? -1 : 1));
       render();
@@ -2238,9 +2315,13 @@
   function goToday() {
     const data = S.get();
     const iso = U.todayISO();
+    if (view.mode === 'album') {
+      view.albumAnchor = U.startOfMonth(iso);
+      view.albumIso = iso;
+    }
     if (view.mode === 'month') {
       view.monthAnchor = U.startOfMonth(iso);
-      /* 월간은 아래 사진·일정 패널까지 오늘로 맞춥니다 (날짜 글자를 누르면 오늘로) */
+      /* 월간은 아래 일간 패널까지 오늘로 맞춥니다 (날짜 글자를 누르면 오늘로) */
       view.dayIso = iso;
     }
     view.anchor = U.startOfWeek(iso, data.settings.weekStart);
@@ -2256,6 +2337,14 @@
       const weekEnd = U.addDaysISO(view.anchor, 6);
       const inWeek = view.anchor && today >= view.anchor && today <= weekEnd;
       view.monthAnchor = U.startOfMonth(inWeek ? today : (view.anchor || today));
+    }
+    if (mode === 'album') {
+      const today = U.todayISO();
+      const weekEnd = U.addDaysISO(view.anchor, 6);
+      const inWeek = view.anchor && today >= view.anchor && today <= weekEnd;
+      const base = inWeek ? today : (view.anchor || today);
+      if (!view.albumAnchor) view.albumAnchor = U.startOfMonth(base);
+      if (!view.albumIso) view.albumIso = today;
     }
     render();
   }
@@ -2493,9 +2582,12 @@
       setMode: setMode,
       // 안드로이드 위젯을 눌러 들어왔을 때 (MainActivity.openTab)
       openMonth: function () { setMode('month'); },
+      openAlbum: function () { setMode('album'); },
       selectDay: selectDay,
+      selectAlbumDay: selectAlbumDay,
       dayList: dayList,
       monthCells: monthCells,
+      albumCells: function () { return monthCellsFor(view.albumAnchor, S.get().settings.weekStart); },
       pickPhoto: pickPhoto,
       cropState: crop,
       openJump: openJump,
