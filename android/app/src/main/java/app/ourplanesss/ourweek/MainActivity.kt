@@ -1,5 +1,6 @@
 package app.ourplanesss.ourweek
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -51,13 +52,42 @@ class MainActivity : ComponentActivity() {
      */
     private var authFlowActive = false
 
+    /**
+     * 사진 고르기 결과.
+     *
+     * 여러 장을 고르면 안드로이드는 결과 Intent 의 clipData 에 사진 주소를 담아 줍니다
+     * (한 장이면 data.data). 예전에는 FileChooserParams.parseResult() 만 썼는데, 그 함수는
+     * clipData 를 읽지 않아 여러 장을 골랐을 때 uris 가 null 이 되어 사진이 하나도 담기지
+     * 않았습니다. 그래서 clipData 를 먼저 직접 풀고, 없을 때만 parseResult 로 넘깁니다.
+     */
     private val fileChooser: ActivityResultLauncher<Intent> =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = fileCallback
             fileCallback = null
-            val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
-            callback?.onReceiveValue(uris)
+            if (callback == null) return@registerForActivityResult
+            if (result.resultCode != Activity.RESULT_OK) {
+                callback.onReceiveValue(null)     // 사용자가 그냥 닫았을 때
+                return@registerForActivityResult
+            }
+            callback.onReceiveValue(urisFromChooserResult(result.data))
         }
+
+    /** 사진 선택 결과 Intent → 고른 사진들의 Uri (여러 장 = clipData, 한 장 = data). */
+    private fun urisFromChooserResult(data: Intent?): Array<Uri>? {
+        if (data == null) return null
+        val clip = data.clipData
+        if (clip != null && clip.itemCount > 0) {
+            val uris = ArrayList<Uri>(clip.itemCount)
+            for (i in 0 until clip.itemCount) {
+                val uri = clip.getItemAt(i)?.uri
+                if (uri != null) uris.add(uri)
+            }
+            if (uris.isNotEmpty()) return uris.toTypedArray()
+        }
+        data.data?.let { return arrayOf(it) }
+        // 위에서 못 꺼냈을 때만 웹뷰 기본 처리에 맡깁니다
+        return WebChromeClient.FileChooserParams.parseResult(Activity.RESULT_OK, data)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -308,7 +338,9 @@ class MainActivity : ComponentActivity() {
         fileCallback = callback
         val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*" }
         intent.addCategory(Intent.CATEGORY_OPENABLE)
-        if (params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+        // 웹 쪽 <input type="file" accept="image/*" multiple> 이 그대로 사진첩 여러 장 선택으로 열리게
+        if (intent.type.isNullOrBlank()) intent.type = "image/*"
+        if (params == null || params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
         return try {

@@ -417,6 +417,9 @@
       caption: String(raw.caption == null ? '' : raw.caption).slice(0, 80),
       createdAt: raw.createdAt || raw.updatedAt || '',
       updatedAt: raw.updatedAt || raw.createdAt || '',
+      // 대표 사진 표시: 고른 시각(ms). 그날 사진 중 이 값이 가장 큰 사진이 달력 칸 썸네일이 됩니다.
+      // 0/없음 = 한 번도 대표로 고르지 않음 → 그날 첫 사진이 대표.
+      coverAt: Math.max(0, Number(raw.coverAt) || 0),
     };
   }
 
@@ -471,10 +474,50 @@
       .sort(comparePhotos);
   }
 
-  /** 그 날짜의 대표 사진 (달력 칸·위젯이 쓰는 한 장). */
+  /** 그날 사진 중 '대표로 설정'한 사진 (coverAt 이 가장 큰 것). 없으면 첫 사진. */
+  function coverIn(list) {
+    let best = null;
+    (list || []).forEach(function (p) {
+      const at = Math.max(0, Number(p && p.coverAt) || 0);
+      if (!at) return;
+      if (!best || at > Math.max(0, Number(best.coverAt) || 0)) best = p;
+    });
+    return best;
+  }
+
+  /** 그 날짜의 대표 사진 (달력 칸 썸네일이 쓰는 한 장). */
   function photoFor(iso) {
     const list = photosFor(iso);
-    return list.length ? list[0] : null;
+    if (!list.length) return null;
+    return coverIn(list) || list[0];
+  }
+
+  /** 이 사진이 그날의 대표 사진인가. */
+  function isCover(id) {
+    const photo = state.photos[id];
+    if (!photo) return false;
+    const cover = photoFor(photo.iso);
+    return !!cover && cover.id === photo.id;
+  }
+
+  /**
+   * 사진 한 장을 그날의 대표 사진으로 지정합니다.
+   * 사진 문서에 coverAt(고른 시각)만 적어 두고, 읽을 때 가장 큰 값을 고릅니다.
+   * (다른 사진을 건드리지 않아 두 기기에서 동시에 바꿔도 마지막에 고른 쪽이 이깁니다.
+   *  Firestore 규칙은 사진 문서 쓰기를 그대로 허용하므로 규칙 변경이 필요 없습니다.)
+   */
+  function setCoverPhoto(id) {
+    const prev = state.photos[id];
+    if (!prev) return null;
+    const top = photosFor(prev.iso).reduce(function (m, p) {
+      return Math.max(m, Number(p && p.coverAt) || 0);
+    }, 0);
+    const at = Math.max(Date.now(), top + 1);   // 같은 ms 에 두 번 눌러도 순서가 남게
+    const next = Object.assign({}, prev, { coverAt: at, updatedAt: new Date().toISOString() });
+    state.photos[id] = next;
+    pushPhoto(next, false);
+    emit();
+    return next;
   }
 
   function photoById(id) {
@@ -506,6 +549,7 @@
           imageDataUrl: photo.imageDataUrl,
           caption: photo.caption || '',
           createdAt: photo.createdAt || '',
+          coverAt: Math.max(0, Number(photo.coverAt) || 0),
           updatedAt: fb.serverTimestamp(),
           updatedBy: (state.auth.user && state.auth.user.uid) || null,
         }, { merge: true }).catch(function (e) {
@@ -533,6 +577,7 @@
       caption: String((patch && patch.caption) == null ? '' : patch.caption).slice(0, 80),
       createdAt: now,
       updatedAt: now,
+      coverAt: Math.max(0, Number(patch && patch.coverAt) || 0),   // 삭제 취소로 되살릴 때 대표 자리도 되돌립니다
     };
     state.photos[photo.id] = photo;
     pushPhoto(photo, true);
@@ -1348,6 +1393,8 @@
     photosInMonth: photosInMonth,
     addPhoto: addPhoto,
     updatePhoto: updatePhoto,
+    setCoverPhoto: setCoverPhoto,
+    isCover: isCover,
     setPhoto: setPhoto,
     deletePhoto: deletePhoto,
     deletePhotoById: deletePhotoById,

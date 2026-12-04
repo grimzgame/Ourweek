@@ -1494,6 +1494,22 @@ html.modal-open body {
 .aphoto-del:hover { background: rgba(17, 24, 39, .78); }
 .aphoto-del[data-armed="1"] { width: auto; padding: 0 7px; font-size: 10px; font-weight: 700; }
 
+/* 대표 사진 뱃지 (달력 칸 썸네일이 되는 사진) */
+.aphoto-cover {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 2px 6px;
+  background: rgba(17, 24, 39, .72);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: .02em;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.aphoto.is-cover .aphoto-open img { opacity: 1; }
+
 .aphoto-empty {
   grid-column: 1 / -1;
   display: flex;
@@ -1625,6 +1641,22 @@ html.modal-open body {
   padding: 10px 18px 14px;
   border-top: 1.5px solid var(--line-bold);
 }
+.viewer-foot-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.viewer-cover[disabled] {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+  color: var(--ink-3);
+  cursor: default;
+}
+.viewer-cover[disabled]:hover { border-color: transparent; color: var(--ink-3); }
 .viewer-nav { display: flex; align-items: center; gap: 4px; }
 .viewer-nav-btn { min-width: 34px; height: 34px; padding: 0 12px; font-size: 16px; line-height: 1; }
 .viewer-nav-btn:disabled { opacity: .3; cursor: default; }
@@ -1976,6 +2008,7 @@ html.modal-open body {
   .viewer-body { padding: 12px 16px 2px; }
   .viewer-foot { padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); }
   .viewer-foot .ghost-btn { min-height: var(--tap); padding: 0 16px; }
+  .viewer-foot .viewer-cover[disabled] { min-height: 0; padding: 0; }
 
   /* 월간 아래 인라인 일간 패널 */
   .day-inline { margin-top: 20px; padding: 14px 0 12px; box-shadow: none; }

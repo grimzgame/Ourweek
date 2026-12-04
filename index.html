@@ -6,7 +6,7 @@
 <title>우리의 주간</title>
 <meta name="description" content="둘만 쓰는 심플한 주간·월간 플래너" />
 <meta name="theme-color" content="#FFFFFF" />
-<meta name="app-build" content="28" />
+<meta name="app-build" content="29" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="우리의 주간" />
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icons/icon-192.png" />
-<link rel="stylesheet" href="css/styles.css?v=28" />
+<link rel="stylesheet" href="css/styles.css?v=29" />
 </head>
 <body>
 <div id="app">
@@ -269,7 +269,10 @@
     <div class="viewer-text" id="viewerText"></div>
   </div>
   <div class="viewer-foot">
-    <span class="sheet-meta" id="viewerMeta"></span>
+    <div class="viewer-foot-main">
+      <span class="sheet-meta" id="viewerMeta"></span>
+      <button class="ghost-btn viewer-cover" id="viewerCover" type="button" aria-label="이 사진을 그날의 대표 사진으로 설정">대표로 설정</button>
+    </div>
     <div class="viewer-nav">
       <button class="ghost-btn viewer-nav-btn" id="viewerPrev" type="button" aria-label="이전 사진">‹</button>
       <button class="ghost-btn viewer-nav-btn" id="viewerNext" type="button" aria-label="다음 사진">›</button>
@@ -412,8 +415,8 @@
   <button class="toast-action" id="toastAction" type="button" hidden>취소</button>
 </div>
 
-<script src="firebase-config.js?v=28"></script>
-<script src="js/store.js?v=28"></script>
-<script src="js/app.js?v=28"></script>
+<script src="firebase-config.js?v=29"></script>
+<script src="js/store.js?v=29"></script>
+<script src="js/app.js?v=29"></script>
 </body>
 </html>

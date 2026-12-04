@@ -35,7 +35,7 @@
   };
 
   const el = {};
-  const BUILD = '28';
+  const BUILD = '29';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -280,7 +280,7 @@
     'jumpBackdrop', 'jumpSheet', 'jumpClose', 'jumpPrevYear', 'jumpNextYear',
     'jumpYearLabel', 'jumpGrid', 'jumpMeta',
     'viewerBackdrop', 'viewer', 'viewerTitle', 'viewerFrame', 'viewerText', 'viewerMeta',
-    'viewerPrev', 'viewerNext', 'viewerClose',
+    'viewerPrev', 'viewerNext', 'viewerClose', 'viewerCover',
     'appTitle', 'ddayBadge', 'ddayLabel', 'ddayValue', 'prevWeek', 'nextWeek', 'monthLabel',
     'viewTabs', 'syncBtn', 'syncDot', 'syncText', 'settingsBtn', 'demoBanner', 'bannerSetup', 'bannerClose',
     'weekStrip', 'week', 'month', 'monthWeekdays', 'monthGrid', 'monthHint',
@@ -672,7 +672,7 @@
       const photos = S.photosFor(iso);
       const holiday = S.holidayFor(iso);
       if (inMonth) monthCount += photos.length;
-      const cover = photos[0];
+      const cover = S.photoFor(iso);   // '대표로 설정'한 사진 (없으면 그날 첫 사진)
       const cls = ['acell'];
       if (!inMonth) cls.push('is-out');
       if (iso === today) cls.push('is-today');
@@ -704,6 +704,7 @@
     if (!U.isISO(iso)) { el.albumDay.hidden = true; return; }
     el.albumDay.hidden = false;
     const photos = S.photosFor(iso);
+    const cover = S.photoFor(iso);
     el.albumDayTitle.textContent = formatDate(iso);
     el.albumDaySub.textContent = photos.length ? photos.length + '장' : '';
 
@@ -720,11 +721,13 @@
 
     el.albumDayGrid.innerHTML = photos.map((p, i) => {
       const cap = String(p.caption || '').trim();
-      return '<figure class="aphoto" data-photo-id="' + p.id + '">' +
+      const isCover = !!cover && cover.id === p.id;
+      return '<figure class="aphoto' + (isCover ? ' is-cover' : '') + '" data-photo-id="' + p.id + '">' +
         '<button class="aphoto-open" type="button" data-photo-open="' + p.id + '"' +
-          ' aria-label="' + esc(formatDate(iso) + (cap ? ' · ' + cap : '') + ' 사진 크게 보기 (' + (i + 1) + '/' + photos.length + ')') + '">' +
+          ' aria-label="' + esc(formatDate(iso) + (cap ? ' · ' + cap : '') + (isCover ? ' · 대표 사진' : '') + ' 사진 크게 보기 (' + (i + 1) + '/' + photos.length + ')') + '">' +
           '<img src="' + p.imageDataUrl + '" alt="" loading="lazy" />' +
         '</button>' +
+        (isCover ? '<span class="aphoto-cover" aria-hidden="true">대표</span>' : '') +
         '<button class="aphoto-del" type="button" data-photo-del="' + p.id + '" aria-label="사진 삭제" title="사진 삭제">×</button>' +
       '</figure>';
     }).join('');
@@ -773,6 +776,31 @@
     if (el.viewerMeta) el.viewerMeta.textContent = list.length > 1 ? (at + 1) + ' / ' + list.length : '';
     if (el.viewerPrev) el.viewerPrev.disabled = list.length < 2;
     if (el.viewerNext) el.viewerNext.disabled = list.length < 2;
+    // 이 사진을 그날의 대표(달력 칸 썸네일)로 지정하는 버튼
+    const isCover = S.isCover(photo.id);
+    if (el.viewerCover) {
+      el.viewerCover.disabled = isCover;
+      el.viewerCover.textContent = isCover ? '✓ 대표 사진' : '대표로 설정';
+      el.viewerCover.setAttribute('aria-label', isCover
+        ? '이 사진이 그날의 대표 사진이에요'
+        : '이 사진을 그날의 대표 사진으로 설정');
+      el.viewerCover.classList.toggle('is-cover', isCover);
+    }
+  }
+
+  /** 크게 보던 사진을 그날의 대표 사진으로 바꿉니다 (달력 칸 썸네일 · 서버에 바로 저장). */
+  function setViewerPhotoAsCover() {
+    const id = view.viewerPhotoId;
+    const photo = id ? S.photoById(id) : null;
+    if (!photo) return;
+    if (S.isCover(photo.id)) return;
+    const before = S.photoFor(photo.iso);
+    S.setCoverPhoto(photo.id);
+    showViewerPhoto();
+    toast('대표 사진으로 바꿨어요', '되돌리기', function () {
+      if (before && S.photoById(before.id)) S.setCoverPhoto(before.id);
+      if (view.viewerPhotoId) showViewerPhoto();
+    });
   }
 
   function stepViewer(delta) {
@@ -1265,8 +1293,12 @@
   function pickPhoto(iso) {
     if (!el.photoInput) return;
     view.photoIso = iso || view.albumIso || U.todayISO();
-    try { el.photoInput.value = ''; } catch (e) {}
-    el.photoInput.click();
+    const input = el.photoInput;
+    // 안드로이드 WebView 는 앞서 고른 값이 남아 있으면 'change' 를 다시 쏘지 않습니다.
+    // 누르기 전에 비워 두면 같은 사진을 다시 골라도(여러 장 포함) 매번 담깁니다.
+    try { input.value = ''; } catch (e) {}
+    try { input.setAttribute('multiple', ''); } catch (e) {}   // 여러 장 선택 유지 (앱 WebView 포함)
+    input.click();
   }
 
   const crop = { iso: '', img: null, zoom: 1, ox: 0, oy: 0, drag: null };
@@ -1337,10 +1369,18 @@
   }
 
   function onPhotoChosen(e) {
-    const picked = Array.prototype.slice.call((e.target && e.target.files) || []);
+    const input = e.target;
+    const picked = Array.prototype.slice.call((input && input.files) || []);
+    // File 객체를 먼저 붙잡은 뒤 입력값을 비웁니다 — 다음에 같은 사진을 골라도 change 가 옵니다.
+    setTimeout(function () { try { input.value = ''; } catch (err) {} }, 0);
     if (!picked.length) return;
     const iso = view.photoIso || view.albumIso || U.todayISO();
-    const files = picked.filter(function (f) { return /^image\//.test(f.type || ''); });
+    // 안드로이드 WebView 는 content:// 로 온 사진의 type 을 비워 보낼 때가 있어,
+    // 타입이 없으면 일단 받아 줍니다 (열지 못하는 파일은 addPhotoFiles 에서 건너뜁니다).
+    const files = picked.filter(function (f) {
+      const type = String(f.type || '');
+      return !type || /^image\//i.test(type);
+    });
     if (!files.length) { toast('사진 파일만 넣을 수 있어요'); return; }
     if (files.length === 1) {
       readImageFile(files[0]).then(function (img) { openCrop(iso, img); })
@@ -1803,7 +1843,7 @@
         if (!prev) return;
         S.deletePhotoById(id);
         toast('사진 삭제!', '취소', function () {
-          S.addPhoto(prev.iso, { imageDataUrl: prev.imageDataUrl, caption: prev.caption });
+          S.addPhoto(prev.iso, { imageDataUrl: prev.imageDataUrl, caption: prev.caption, coverAt: prev.coverAt });
         });
         return;
       }
@@ -1822,6 +1862,7 @@
     });
     bindTap(el.viewerPrev, () => stepViewer(-1));
     bindTap(el.viewerNext, () => stepViewer(1));
+    bindTap(el.viewerCover, setViewerPhotoAsCover);
 
     /* 연·월 바로 가기 (날짜 글자를 길게 누르면) */
     bindTap(el.jumpClose, closeJump);

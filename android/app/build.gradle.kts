@@ -11,14 +11,17 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 29
-        versionName = "2.9"
+        versionCode = 30
+        versionName = "3.0"
         // 웹(우리의 주간) 빌드는 v24 그대로입니다 (index.html 의 app-build=24).
         // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 픽셀 토끼 아이콘.
         // v28: 앱 아이콘 토끼를 42%(v27 의 68% 크기)·순백 #FFFFFF 로 줄이고,
         //      위젯 칸의 색 막대를 본 앱과 같은 파스텔 필 + 가운데 정렬 글씨로 바꿨습니다.
         // v29: 위젯 달력 맨 왼쪽(월요일 칸 바깥) 세로선을 빼 오른쪽 끝과 대칭으로 열고,
         //      루틴(매주·매달) 일정을 본 앱과 같은 루틴 파스텔 필 색으로 가릅니다.
+        // v30: 사진 여러 장 고르기 수정 — 결과 Intent 의 clipData 를 직접 읽어 고른 사진을 모두
+        //      웹뷰에 넘깁니다(예전엔 parseResult 만 써서 여러 장이 null 로 떨어졌습니다).
+        //      웹은 v29(앨범 '대표 사진 변경').
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,
