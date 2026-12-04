@@ -26,7 +26,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 홈 화면 월 달력 위젯 -->
+        <!-- 홈 화면 월 달력 위젯 (v27 — 진짜 글자) -->
         <receiver
             android:name=".widget.MonthWidgetProvider"
             android:exported="true"
@@ -38,6 +38,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/month_widget_info" />
+        </receiver>
+
+        <!-- 달력 칸(42칸)을 칸마다 그리는 어댑터 서비스 -->
+        <service
+            android:name=".widget.MonthWidgetService"
+            android:exported="true"
+            android:permission="android.permission.BIND_REMOTEVIEWS">
+            <intent-filter>
+                <action android:name="app.ourplanesss.ourweek.WIDGET_COLLECTION" />
+            </intent-filter>
+        </service>
+
+        <!-- 비상용 — 예전 그림 방식 위젯 (새 위젯이 추가되지 않을 때) -->
+        <receiver
+            android:name=".widget.BitmapMonthWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name_bitmap">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="app.ourplanesss.ourweek.BITMAP_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/month_widget_info_bitmap" />
         </receiver>
     </application>
 </manifest>

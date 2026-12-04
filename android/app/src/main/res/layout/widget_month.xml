@@ -1,28 +1,178 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  홈 화면 월 달력 위젯.
+  홈 화면 월 달력 위젯 — v27 (진짜 글자로 그리는 달력).
 
-  달력은 WidgetRenderer 가 한 장의 Bitmap 으로 그려 ImageView 에 넣습니다.
-  뷰는 딱 두 개(투명 FrameLayout + ImageView)뿐이라 삼성 OneUI 가
-  "위젯을 추가할 수 없습니다"로 거부할 여지가 없습니다 (v23 에서 399개 뷰로
-  조립했을 때 추가 자체가 실패했습니다).
+  위젯 본체에는 아래 뷰가 전부입니다: 뿌리 + 머리글(제목·디데이) + 가로선 + 요일 7 +
+  GridView + 안내 한 줄 = **약 12개, 깊이 2단**.
+  달력 42칸은 RemoteViewsService(MonthWidgetService)가 칸마다 따로 그립니다.
+  (v23 은 399뷰·5~6단, v25 는 62뷰·4단 + plain View + Span 이어서 삼성 OneUI 가
+   "위젯을 추가할 수 없습니다"로 거부했습니다. 그래서 구조를 이렇게 바꿨습니다.)
 
-  ImageView 는 match_parent + fitXY 로 런처가 준 칸을 100% 채웁니다.
-  Bitmap 은 그 칸의 비율(widthDp:heightDp)에 맞춰 그리므로 fitXY 로 늘어나도
-  글자·원이 찌그러지지 않습니다. 배경은 투명이라 홈 화면 배경이 그대로 보입니다.
+  배경은 투명이라 홈 화면 배경이 그대로 보이고, 안쪽 칸 선은 칸 배경(widget_cell_grid)이
+  왼쪽·위에 아주 옅게 긋습니다.
 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="@android:color/transparent"
+    android:orientation="vertical"
+    android:paddingLeft="10dp"
+    android:paddingTop="8dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="6dp">
 
-    <ImageView
-        android:id="@+id/widget_image"
+    <!-- 머리글: 2026년 12월 (왼쪽) · 💛 D+264 (오른쪽) -->
+    <LinearLayout
+        android:id="@+id/widget_header"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:adjustViewBounds="false"
-        android:contentDescription="@string/widget_desc"
-        android:scaleType="fitXY" />
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-</FrameLayout>
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_dday"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_4"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- 앱 화면과 같은 검은 가로선 -->
+    <ImageView
+        android:id="@+id/widget_rule"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="3dp"
+        android:background="@color/ink"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no" />
+
+    <!-- 요일 -->
+    <LinearLayout
+        android:id="@+id/widget_week"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="3dp">
+
+        <TextView
+            android:id="@+id/wd_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_4"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_5"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_6"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/wd_7"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_3"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 달력 칸 — 칸마다 RemoteViewsService 가 그립니다 -->
+    <GridView
+        android:id="@+id/widget_grid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@android:color/transparent"
+        android:horizontalSpacing="0dp"
+        android:listSelector="@android:color/transparent"
+        android:numColumns="7"
+        android:scrollbars="none"
+        android:stretchMode="columnWidth"
+        android:verticalSpacing="0dp" />
+
+    <!-- 아직 한 번도 일정을 받지 못했을 때 (최초 설치 직후) -->
+    <TextView
+        android:id="@+id/widget_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="@string/widget_empty_hint"
+        android:textColor="@color/widget_ink_4"
+        android:textSize="9sp"
+        android:visibility="gone" />
+</LinearLayout>

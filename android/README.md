@@ -32,10 +32,17 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 | `OurweekBridge.kt` | `window.OurweekBridge.syncWidgetData(json)` 를 받아 저장하고 위젯을 다시 그립니다 |
 | `widget/WidgetStore.kt` | 받은 JSON 을 SharedPreferences(`ourweek_widget`)에 보관 |
 | `widget/WidgetData.kt` | JSON 파싱 + 날짜 계산 (java.time 대신 Calendar — minSdk 24) |
-| `widget/WidgetRenderer.kt` | 달력 한 장을 **투명 배경** 비트맵으로 그립니다 (7×n 칸, 담당자 색 바 + 제목, 오늘 검은 원) |
-| `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 |
+| `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 (v27: 본체 RemoteViews 약 14뷰) |
+| `widget/MonthWidgetService.kt` | `RemoteViewsService` — 달력 42칸을 칸마다 작은 RemoteViews 로 그립니다 (시스템 폰트 = 선명) |
+| `widget/WidgetCalendar.kt` | 칸 배치·제목 자르기(네 글자+띄어쓰기) 계산 (기기 없이 테스트) |
+| `widget/WidgetSizes.kt` | 칸 크기(dp)에서 글자 크기(sp)·줄 수·칸 높이(px) 계산 |
+| `widget/WidgetViews.kt` | 머리글·칸 RemoteViews 조립 (Span 없이 TextView/ImageView 만) |
+| `widget/WidgetGeometry.kt` | 런처가 준 실제 칸 크기(dp) 읽기 |
+| `widget/BitmapMonthWidgetProvider.kt` | **비상용** 예전 그림 방식 위젯 (v24 그대로) — 새 위젯이 추가되지 않을 때 |
+| `widget/WidgetRenderer.kt` | 비상용 그림 위젯이 쓰는 비트맵 렌더러 |
 | `res/xml/month_widget_info.xml` | 4×4 기본, 180~420dp 리사이즈 (minWidth/minHeight 250dp — 이 값에서 삼성 OneUI 추가가 확실히 됩니다) |
-| `res/layout/widget_month.xml` | 뷰는 딱 둘 — 투명 `FrameLayout` + `ImageView`(`match_parent`·`fitXY`) |
+| `res/layout/widget_month.xml` | 위젯 본체 — 머리글·요일·`GridView` 약 14뷰·깊이 3단 |
+| `res/layout/widget_cell.xml` · `widget_cell_today.xml` | 달력 한 칸 (날짜 + 일정 두 줄), 오늘 칸은 검은 알약 |
 
 ## 위젯이 받는 JSON (웹 → 앱)
 
@@ -60,4 +67,5 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 담당 색 바 + 짧은 제목으로 보여 주고, 칸이 낮으면 색 점만 찍습니다.
 
 `res/drawable-nodpi/widget_preview.png` 는 위젯 고르기 화면에 보이는 미리보기입니다
-(실제 렌더러를 그대로 옮긴 `tools/render_widget.py` 가 그립니다 — 렌더러를 고치면 `python3 tools/render_widget.py OUT_DIR` 로 함께 다시 만들어 주세요).
+(위젯 화면을 그대로 옮긴 `tools/render_widget_collection.py` 가 그립니다 — 위젯 계산을 고치면
+`python3 tools/render_widget_collection.py OUT_DIR` 로 함께 다시 만들어 주세요).

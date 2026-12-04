@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  홈 화면 달력 위젯 정보.
+  홈 화면 달력 위젯 정보 (v27 — 진짜 글자로 그리는 달력).
 
-  v22 와 같은 안전한 값으로 되돌렸습니다 (이 값으로 4×4 칸에 100% 추가·표시됐습니다).
-  v23 에서 310×330dp 로 올렸더니 삼성 OneUI 가 "위젯을 추가할 수 없습니다"로 거부했습니다.
-  칸 배치는 targetCellWidth/targetCellHeight(4×4) 가 정하고, 실제 그리는 크기는
-  MonthWidgetProvider 가 지금 칸 크기를 읽어 Bitmap 에 반영합니다.
+  minWidth/minHeight 와 targetCell 4×4 는 삼성 OneUI 에서 **추가가 확인된 v22~v26 값 그대로**입니다.
+  (v23 에서 310×330dp 로 올렸더니 "위젯을 추가할 수 없습니다"로 거부됐습니다.)
+  칸 배치는 targetCellWidth/targetCellHeight(4×4) 가 정하고, 글자 크기·일정 줄 수는
+  MonthWidgetProvider 가 지금 칸 크기를 읽어 WidgetSizes 가 계산합니다.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"

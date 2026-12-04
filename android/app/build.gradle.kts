@@ -11,10 +11,10 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 26
-        versionName = "26.0"
-        // 웹(우리의 주간) 빌드는 v23 그대로입니다 (index.html 의 app-build=23).
-        // v26 은 v25 의 글자 위젯을 되돌려 v24 의 그림 위젯으로 원복한 빌드입니다 (덮어쓰기 설치용으로 번호만 올림).
+        versionCode = 27
+        versionName = "2.7"
+        // 웹(우리의 주간) 빌드는 v24 그대로입니다 (index.html 의 app-build=24).
+        // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 새 앱 아이콘(구름·하트).
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,

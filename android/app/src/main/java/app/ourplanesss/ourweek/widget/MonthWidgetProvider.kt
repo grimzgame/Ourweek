@@ -6,7 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
@@ -15,18 +15,19 @@ import app.ourplanesss.ourweek.OpenTab
 import app.ourplanesss.ourweek.R
 
 /**
- * 월 달력 홈 화면 위젯.
- *  - 웹 앱이 일정을 넘겨 주면(OurweekBridge) 바로 다시 그립니다.
- *  - 크기를 바꾸면 그 크기의 비율로 Bitmap 을 다시 그립니다.
- *  - 위젯 아무 곳이나 누르면 앱이 열리면서 **월간** 화면이 뜹니다.
+ * 월 달력 홈 화면 위젯 (v27 — 진짜 글자로 그리는 달력).
  *
- * 위젯 한 장은 [투명 FrameLayout + ImageView] 두 뷰뿐이고(WidgetRenderer 의 Bitmap),
- * 크기는 앱 위젯 옵션에서 **지금 화면 방향의 실제 칸 크기**로 읽습니다.
+ *  · 위젯 본체의 RemoteViews 는 **약 12개 뷰**뿐입니다(머리글·요일·GridView).
+ *    v23(399뷰)·v25(62뷰)가 삼성 OneUI 에서 "위젯을 추가할 수 없습니다"로 거부된 원인을
+ *    없애기 위해, 달력 42칸은 [MonthWidgetService] 어댑터가 칸마다 따로 그립니다.
+ *  · 칸마다 별도의 RemoteViews 라 뷰 개수·전송 용량 제한이 없고, 글씨는 런처가
+ *    **시스템 폰트 그대로 실제 해상도**로 그리므로 Bitmap 처럼 늘어나 뭉개지지 않습니다.
+ *  · 배경 투명 · 4×4 칸 꽉 채우기 · 누르면 월간(`?view=month` → OpenTab.MONTH) 열기 유지.
  */
 class MonthWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { id -> render(context, appWidgetManager, id) }
+        appWidgetIds.forEach { id -> update(context, appWidgetManager, id) }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -35,7 +36,7 @@ class MonthWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        render(context, appWidgetManager, appWidgetId)
+        update(context, appWidgetManager, appWidgetId)
     }
 
     override fun onEnabled(context: Context) {
@@ -57,103 +58,60 @@ class MonthWidgetProvider : AppWidgetProvider() {
             try {
                 val manager = AppWidgetManager.getInstance(context) ?: return
                 val component = ComponentName(context, MonthWidgetProvider::class.java)
-                val ids = manager.getAppWidgetIds(component)
-                ids.forEach { id -> render(context, manager, id) }
+                manager.getAppWidgetIds(component).forEach { id -> update(context, manager, id) }
             } catch (e: Exception) {
                 Log.w(TAG, "위젯을 새로 그리지 못했습니다", e)
             }
         }
 
-        private fun render(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
-            val views = buildViews(context, manager, appWidgetId) ?: return
+        private fun update(context: Context, manager: AppWidgetManager, appWidgetId: Int) {
+            val views = build(context, appWidgetId) ?: return
             try {
                 manager.updateAppWidget(appWidgetId, views)
+                // 어댑터(날짜 칸)도 새 일정으로 다시 채웁니다
+                manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_grid)
             } catch (e: Exception) {
-                // Bitmap 이 커서 넘기지 못했을 수 있습니다 — 더 작게 그려 한 번만 다시 시도합니다
-                Log.w(TAG, "위젯 갱신 실패, 작은 그림으로 다시 시도합니다", e)
+                Log.w(TAG, "위젯 갱신에 실패해 안내 카드로 대신합니다", e)
                 try {
-                    val (w, h) = sizeDp(context, manager, appWidgetId)
-                    val small = WidgetRenderer.render(context, WidgetStore.load(context), w, h, SMALL_PIXELS)
-                    val retry = RemoteViews(context.packageName, R.layout.widget_month).apply {
-                        setImageViewBitmap(R.id.widget_image, small)
-                        setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
-                    }
-                    manager.updateAppWidget(appWidgetId, retry)
+                    manager.updateAppWidget(appWidgetId, fallbackCard(context))
                 } catch (inner: Exception) {
                     Log.w(TAG, "위젯 갱신을 다시 시도했지만 실패했습니다", inner)
                 }
             }
         }
 
-        /** 위젯 한 장의 RemoteViews — 그리다 실패하면 누를 수 있는 안내 카드로 대신합니다. */
-        private fun buildViews(context: Context, manager: AppWidgetManager, appWidgetId: Int): RemoteViews? {
-            return try {
-                val (widthDp, heightDp) = sizeDp(context, manager, appWidgetId)
-                val data = WidgetStore.load(context)
-                val bitmap = WidgetRenderer.render(context, data, widthDp, heightDp)
-
-                RemoteViews(context.packageName, R.layout.widget_month).apply {
-                    setImageViewBitmap(R.id.widget_image, bitmap)
-                    setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, OpenTab.MONTH))
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "위젯을 그리지 못해 안내만 표시합니다", e)
-                try {
-                    RemoteViews(context.packageName, R.layout.widget_fallback).apply {
-                        setOnClickPendingIntent(
-                            R.id.widget_fallback_root,
-                            openAppIntent(context, OpenTab.MONTH)
-                        )
-                    }
-                } catch (inner: Exception) {
-                    null
-                }
-            }
+        private fun build(context: Context, appWidgetId: Int): RemoteViews? = try {
+            val data = WidgetStore.load(context)
+            val (widthDp, heightDp) = WidgetGeometry.sizeDp(context, appWidgetId)
+            val monthIso = data.monthToShow() + "-01"
+            val rows = WidgetCalendar.rows(
+                Iso.year(monthIso),
+                Iso.month(monthIso).coerceIn(1, 12),
+                data.weekStart == "sun"
+            )
+            val metrics = WidgetSizes.metrics(context, widthDp, heightDp, rows, !data.hasData)
+            WidgetViews.header(context, data, metrics, adapterIntent(context, appWidgetId))
+        } catch (e: Exception) {
+            Log.w(TAG, "위젯을 만들지 못해 안내만 표시합니다", e)
+            null
         }
 
-        /**
-         * 지금 홈 화면 칸의 크기(dp).
-         *
-         * AppWidgetManager 의 옵션은 방향이 섞여 들어옵니다 — MIN_ 은 세로, MAX_ 는 가로 기준입니다.
-         * 예전(v22)에는 가로·세로 모두 MIN_HEIGHT 를 썼는데, 삼성 OneUI 는 세로 홈 화면에서도
-         * MIN_HEIGHT 에 선언한 최소 높이(250dp)를 돌려줘서 달력이 4×4 칸의 70% 만 차지하고
-         * 왼쪽 위에 붙어 보였습니다. 지금은 세로일 때 (MIN_WIDTH, MAX_HEIGHT),
-         * 가로일 때 (MAX_WIDTH, MIN_HEIGHT) 를 씁니다 — 이게 실제 칸 크기입니다.
-         */
-        private fun sizeDp(context: Context, manager: AppWidgetManager, appWidgetId: Int): Pair<Int, Int> {
-            val options: Bundle? = try {
-                manager.getAppWidgetOptions(appWidgetId)
-            } catch (e: Exception) {
-                null
-            }
-            val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
-            val maxW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
-            val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
-            val maxH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
-            val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-
-            // 방향에 맞는 값을 먼저, 없으면 나머지 값으로, 그것도 없으면 4×4 정도로 그립니다
-            val width = firstAtLeast100(
-                if (portrait) minW else maxW,
-                minW,
-                maxW
-            ) ?: DEFAULT_WIDTH_DP
-            val height = firstAtLeast100(
-                if (portrait) maxH else minH,
-                minH,
-                maxH
-            ) ?: (width * 1.04f).toInt()
-
-            return width to height
+        /** 어댑터(칸)를 붙일 Intent — 위젯마다 다른 data URI 를 둬 서로 섞이지 않게 합니다. */
+        private fun adapterIntent(context: Context, appWidgetId: Int): Intent {
+            val intent = Intent(context, MonthWidgetService::class.java)
+            intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            intent.data = Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
+            return intent
         }
 
-        private fun firstAtLeast100(vararg values: Int): Int? =
-            values.firstOrNull { it >= 100 }
-
-        private const val DEFAULT_WIDTH_DP = 330
-
-        /** 다시 시도할 때 쓰는 픽셀 한도 (약 360KB) */
-        private const val SMALL_PIXELS = 90_000f
+        /** 마지막 수단 — 눌러서 앱을 열 수 있는 안내 카드 */
+        private fun fallbackCard(context: Context): RemoteViews =
+            RemoteViews(context.packageName, R.layout.widget_fallback).apply {
+                setOnClickPendingIntent(
+                    R.id.widget_fallback_root,
+                    openAppIntent(context, OpenTab.MONTH)
+                )
+            }
 
         /**
          * 위젯을 누르면 앱이 바로 열립니다 (이미 열려 있으면 그 화면으로).
