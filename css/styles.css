@@ -754,6 +754,7 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 
 .mcell {
+  position: relative;
   appearance: none;
   /* 달력 칸 안은 날짜·공휴일·일정 라벨 모두 가운데 정렬 */
   text-align: center;

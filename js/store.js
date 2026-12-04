@@ -593,8 +593,8 @@
     // 다음 달 1일 — '2026-12-04-abcd' 처럼 날짜 뒤에 꼬리가 붙은 문서도 빠짐없이 들어오게
     const after = (function () {
       const d = parseISO(first);
-      const y = d.getFullYear(), m = d.getMonth() + 1;
-      return (m > 11 ? (y + 1) + '-01-01' : y + '-' + ('0' + (m + 2)).slice(-2) + '-01');
+      const y = d.getFullYear(), m = d.getMonth();   // 0 = 1월
+      return m === 11 ? (y + 1) + '-01-01' : y + '-' + ('0' + (m + 2)).slice(-2) + '-01';
     })();
     if (fb.photoMonth === month) return;
     if (fb.unsubPhotos) { try { fb.unsubPhotos(); } catch (e) {} fb.unsubPhotos = null; }

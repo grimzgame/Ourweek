@@ -272,6 +272,13 @@ def main():
             ok &= check("일정은 그대로 보임",
                         "희찬 연차" in page.inner_text("#dayPanelList") and
                         "피티 수업" in page.inner_text("#dayPanelList"))
+            ok &= check("오늘·선택 테두리가 달력 칸 안에 그려짐", page.evaluate("""() => {
+              const c = document.querySelector('#monthGrid .mcell.is-today');
+              if (!c) return false;
+              const before = getComputedStyle(c, '::before');
+              return getComputedStyle(c).position === 'relative'
+                && before.content !== 'none' && before.boxShadow !== 'none';
+            }"""))
             ok &= check("월간 스크립트 오류 없음", not errs, "; ".join(errs[:2]))
             page.context.close()
 
