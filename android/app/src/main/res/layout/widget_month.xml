@@ -11,6 +11,8 @@
   (v23 은 399뷰·5~6단, v25 는 62뷰·4단 + plain View + Span 이어서 삼성 OneUI 가
    "위젯을 추가할 수 없습니다"로 거부했습니다. 그래서 구조를 이렇게 바꿨습니다.)
 
+  v32: 머리글 아래 가로선을 1dp → 2.5dp 로 키워 달력 칸 구분선(1.2dp)보다 뚜렷하게 했습니다.
+
   배경은 투명이라 홈 화면 배경이 그대로 보이고, 칸 선(1.2dp · 블랙 30% / 화이트 50%)은 칸 배경이 그립니다 —
   1~6열은 왼쪽·위(열 사이 세로선 + 행 사이 가로선), 0열(월요일)은 위만 그어
   달력 좌우 끝이 선 없이 열린 대칭이 됩니다 (v29).
@@ -56,11 +58,11 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- 앱 화면과 같은 검은 가로선 -->
+    <!-- 앱 화면과 같은 가로선 — v32: 칸 구분선(1.2dp)보다 뚜렷하게 2.5dp (색은 WidgetViews 가 테마별로) -->
     <ImageView
         android:id="@+id/widget_rule"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
+        android:layout_height="2.5dp"
         android:layout_marginTop="3dp"
         android:background="@color/ink"
         android:contentDescription="@null"

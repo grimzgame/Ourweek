@@ -50,6 +50,9 @@ object WidgetSizes {
     private const val PAD_BOTTOM_DP = 6f
 
     private const val RULE_MARGIN_DP = 3f
+
+    /** 머리글 아래 가로선 두께 — widget_month.xml 의 widget_rule 높이와 같은 값 (v32: 1dp → 2.5dp) */
+    private const val RULE_DP = 2.5f
     private const val WEEK_TOP_DP = 4f
     private const val WEEK_BOTTOM_DP = 3f
 
@@ -97,7 +100,7 @@ object WidgetSizes {
         val hintSp = (cellWidthDp * 0.24f).coerceIn(8.5f, 10.5f)
 
         val headerPx = max(dp(18f), linePx(titleSp, sd, bold = true))
-        val rulePx = max(1f, dp(1f))
+        val rulePx = max(1f, dp(RULE_DP))
         val weekPx = linePx(weekSp, sd)
         val hintPx = if (hasHint) linePx(hintSp, sd) + dp(2f) else 0f
 

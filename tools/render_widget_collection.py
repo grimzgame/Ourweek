@@ -9,6 +9,8 @@ WidgetSizes.kt / WidgetCalendar.kt 의 계산식을 그대로 옮겨, 기기 없
 - 글씨는 기기와 같은 Noto Sans CJK KR 로 실제 해상도(3배)에서 그립니다 (위젯은 텍스트라 확대가 없음).
 - v31: 블랙(밝은 배경화면용) · 화이트(어두운 배경화면용) 두 테마를 그립니다.
   칸 구분선은 두 테마 모두 1.2dp — 폰 배율에 따라 0px 로 사라지지 않게 두껍게 잡았습니다.
+- v32: 머리글 아래 가로선을 1dp → 2.5dp 로 키워 칸 구분선(1.2dp)보다 뚜렷하게 그립니다.
+  화이트 테마 머리글 선은 90% 흰색(#E6FFFFFF) 입니다.
 """
 import calendar
 import json
@@ -58,13 +60,18 @@ THEMES = {
         date=WHITE,
         sat=(0x93, 0xC5, 0xFD, 255),
         sun=(0xFC, 0xA5, 0xA5, 255),
-        rule=(255, 255, 255, 0xB3),
+        rule=(255, 255, 255, 0xE6),
         line=(255, 255, 255, 0x80),          # #80FFFFFF
         today_bg=WHITE,
         today_text=INK,
         hint=(0xD1, 0xD5, 0xDB, 255),
     ),
 }
+
+def rule_width(d):
+    """머리글 아래 가로선 두께 — widget_month.xml 의 2.5dp 와 같게."""
+    return max(1.0, 2.5 * d)
+
 
 def line_width(d):
     """칸 구분선 두께 — drawable 1.2dp 와 같게. 0px 로 뭉개지지 않도록 최소 1px 보장."""
@@ -114,7 +121,7 @@ def metrics(width_dp, height_dp, rows, density, has_hint=False):
     hint_sp = dday_sp
 
     header_px = max(18 * density, line_px(title_sp, sd, True))
-    rule_px = max(1.0, 1 * density)
+    rule_px = max(1.0, 2.5 * density)
     week_px = line_px(week_sp, sd)
     hint_px = (line_px(hint_sp, sd) + 2 * density) if has_hint else 0
     grid_top = (8 * density + header_px + 3 * density + rule_px +
@@ -276,14 +283,15 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
         draw.ellipse([hx, hy - r * 0.9, hx + r, hy + r * 0.2], fill=(0xF5, 0xC2, 0x11, 255))
         draw.polygon([(hx - r, hy - r * 0.1), (hx + r, hy - r * 0.1), (hx, hy + r)], fill=(0xF5, 0xC2, 0x11, 255))
 
-    # 검은 가로선
+    # 가로선 — v32: 2.5dp (칸 구분선 1.2dp 보다 뚜렷하게)
     y_rule = pad_top + header_h + 3 * d
-    draw.rectangle([pad_h, y_rule, m["width_px"] - pad_h, y_rule + max(1.0, d)], fill=t["rule"])
+    rule_h = rule_width(d)
+    draw.rectangle([pad_h, y_rule, m["width_px"] - pad_h, y_rule + rule_h], fill=t["rule"])
 
     # 요일
     week_font = font(m["week_sp"] * d)
     wa, wd_ = week_font.getmetrics()
-    y_week = y_rule + max(1.0, d) + 4 * d
+    y_week = y_rule + rule_h + 4 * d
     names = WEEK_SUN if sun_first else WEEK_MON
     cell_w = m["cell_w_px"]
     for i, name in enumerate(names):

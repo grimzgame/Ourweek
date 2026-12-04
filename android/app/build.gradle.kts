@@ -11,8 +11,8 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 31
-        versionName = "3.1"
+        versionCode = 32
+        versionName = "3.2"
         // 웹(우리의 주간) 빌드는 v24 그대로입니다 (index.html 의 app-build=24).
         // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 픽셀 토끼 아이콘.
         // v28: 앱 아이콘 토끼를 42%(v27 의 68% 크기)·순백 #FFFFFF 로 줄이고,
@@ -28,6 +28,10 @@ android {
         //      · "우리의 주간 달력 (블랙)" = 밝은 배경화면용, "우리의 주간 달력 (화이트)" =
         //        어두운 배경화면용(흰 글씨 · 흰 오늘 알약 · 50% 흰 구분선)
         //      · 예전 그림(Bitmap) 방식 비상용 위젯은 삭제 — 두 위젯 모두 진짜 글자(RemoteViews)
+        //
+        // v32: 위젯 맨 위 머리글 가로선(2026년 12월 아래 / 요일 위)을 1dp → 2.5dp 로 키워
+        //      달력 칸 구분선(1.2dp)보다 뚜렷하게 했습니다. 화이트 테마 선 색은 70% → 90% 흰색
+        //      (#E6FFFFFF), 블랙은 진한 검정(#111827) 그대로입니다.
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,

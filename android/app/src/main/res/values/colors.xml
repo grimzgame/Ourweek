@@ -29,7 +29,8 @@
     <color name="widget_white_ink">#FFFFFFFF</color>
     <color name="widget_white_sat">#FF93C5FD</color>
     <color name="widget_white_sun">#FFFCA5A5</color>
-    <color name="widget_white_rule">#B3FFFFFF</color>
+    <!-- 머리글 아래 가로선 — v32: 2.5dp 로 두껍게, 칸 구분선(50%)보다 진한 90% 흰색 -->
+    <color name="widget_white_rule">#E6FFFFFF</color>
     <color name="widget_white_line">#80FFFFFF</color>
     <color name="widget_white_hint">#FFD1D5DB</color>
 
