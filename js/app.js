@@ -2079,7 +2079,7 @@
         if (!prev) return;
         S.deletePhotoById(id);
         toast('사진 삭제!', '취소', function () {
-          S.addPhoto(prev.iso, { imageDataUrl: prev.imageDataUrl, caption: prev.caption, coverAt: prev.coverAt });
+          S.addPhoto(prev.iso, { imageDataUrl: prev.imageDataUrl, caption: prev.caption, coverAt: prev.coverAt, order: prev.order });
         });
         return;
       }

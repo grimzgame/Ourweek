@@ -419,6 +419,24 @@ def main():
             ok &= check("4장 순서도 0·1·2·3 으로 저장", stored_order(page, GRID_DAY) ==
                         [("M4", 0), ("M1", 1), ("M2", 2), ("M3", 3)],
                         str(stored_order(page, GRID_DAY)))
+
+            # 지우고 되살려도 그 자리로 돌아오기 (드래그 직후 누르기는 450ms 동안 무시됩니다)
+            page.wait_for_timeout(600)
+            page.click("#albumDayGrid .aphoto:nth-child(3) .aphoto-del")   # M2
+            page.wait_for_timeout(220)
+            page.click("#albumDayGrid .aphoto:nth-child(3) .aphoto-del")
+            page.wait_for_timeout(300)
+            ok &= check("지우면 M4·M1·M3", grid_order(page) == ["M4", "M1", "M3"],
+                        str(grid_order(page)))
+            ok &= check("삭제 토스트", "사진 삭제" in page.inner_text("#toastText"),
+                        page.inner_text("#toastText"))
+            page.click("#toastAction")
+            page.wait_for_timeout(320)
+            ok &= check("삭제 취소하면 원래 자리로 (M4·M1·M2·M3)",
+                        grid_order(page) == ["M4", "M1", "M2", "M3"], str(grid_order(page)))
+            ok &= check("되살린 사진도 order 저장", stored_order(page, GRID_DAY) ==
+                        [("M4", 0), ("M1", 1), ("M2", 2), ("M3", 3)],
+                        str(stored_order(page, GRID_DAY)))
             ok &= check("여러 줄에서도 오류 없음", not errs5, "; ".join(errs5[:2]))
             page.context.close()
 
