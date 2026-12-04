@@ -12,7 +12,7 @@
   · 한 줄 기록이 있는 사진도 사진 아래 간격이 좌우와 같음
   · 넘기기 버튼: 테두리 없음 · 터치 영역 44px 이상 · hover/active 때만 반응
   · 대표 버튼: 테두리 없는 밑줄 글자 버튼
-  · 웹 빌드 31 / index ?v=31 / sw v31
+  · 웹 빌드 32 / index ?v=32 / sw v32
 
 스크린샷: downloads/ourweek-v31-viewer-fix-1.png (1/2 · 대표로 설정)
           downloads/ourweek-v31-viewer-fix-2.png (2/2 · ✓ 대표 사진)
@@ -205,12 +205,12 @@ def main():
 
             # ── 0) 빌드 ──
             page, errs = open_page(browser, base, **MOBILE)
-            ok &= check("웹 빌드 31", page.evaluate(
-                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "31")
-            ok &= check("index 가 app.js?v=31 로 부름", page.evaluate(
-                "() => !!document.querySelector('script[src=\"js/app.js?v=31\"]')"))
+            ok &= check("웹 빌드 32", page.evaluate(
+                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "32")
+            ok &= check("index 가 app.js?v=32 로 부름", page.evaluate(
+                "() => !!document.querySelector('script[src=\"js/app.js?v=32\"]')"))
             sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-            ok &= check("sw.js v31 캐시", "ourweek-v31" in sw and "./js/app.js?v=31" in sw)
+            ok &= check("sw.js v32 캐시", "ourweek-v32" in sw and "./js/app.js?v=32" in sw)
 
             # ── 1) 1/2 (대표로 설정) ──
             open_day(page, DAY, 1)

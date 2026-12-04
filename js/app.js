@@ -35,7 +35,7 @@
   };
 
   const el = {};
-  const BUILD = '31';
+  const BUILD = '32';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -673,18 +673,20 @@
       const holiday = S.holidayFor(iso);
       if (inMonth) monthCount += photos.length;
       const cover = S.photoFor(iso);   // '대표로 설정'한 사진 (없으면 그날 첫 사진)
-      const cls = ['acell'];
+      // 월간과 같은 칸(.mcell)으로 그립니다 — 사진만 한 겹 얹어 크기·날짜 자리가 같습니다.
+      const cls = ['mcell', 'acell'];
       if (!inMonth) cls.push('is-out');
       if (iso === today) cls.push('is-today');
       if (view.albumIso === iso) cls.push('is-selected');
-      if (dow === 0 || holiday) cls.push('is-sun');
+      if (dow === 0) cls.push('is-sun');
       if (dow === 6) cls.push('is-sat');
+      if (holiday) cls.push('is-holiday');
       if (photos.length) cls.push('has-photo');
 
       return '<button class="' + cls.join(' ') + '" type="button" data-album-day="' + iso + '"' +
         ' aria-label="' + formatDate(iso) + (holiday ? ' · ' + esc(holiday) : '') + ' · 사진 ' + photos.length + '장">' +
         (cover ? '<img class="acell-photo" src="' + cover.imageDataUrl + '" alt="" loading="lazy" />' : '') +
-        '<span class="acell-num">' + d.getDate() + '</span>' +
+        '<span class="mcell-top"><span class="mcell-num">' + d.getDate() + '</span></span>' +
         (photos.length > 1 ? '<span class="acell-badge">' + photos.length + '</span>' : '') +
       '</button>';
     }).join('');

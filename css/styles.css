@@ -747,10 +747,13 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .mw-name.is-weekend { color: var(--ink-4); }
 
+/* 월간·앨범 달력은 이 한 벌의 규칙만 씁니다.
+   행 높이는 --cal-row 하나로 정해, 탭을 넘길 때 칸 높이가 1px도 달라지지 않습니다. */
 .month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(104px, auto);
+  --cal-row: 104px;
+  grid-auto-rows: var(--cal-row);
 }
 
 .mcell {
@@ -1306,31 +1309,13 @@ html.modal-open body {
 
 /* ── 앨범: 사진 달력 ── */
 
-.album { padding: 2px 2px 8px; -webkit-user-select: none; user-select: none; }
+/* 앨범 달력은 월간 달력과 '같은 한 벌'로 그립니다.
+   칸 클래스도 .mcell 을 그대로 쓰고 그 위에 사진만 한 겹 얹습니다 —
+   탭을 넘길 때 칸 너비·행 높이·날짜 위치·아래 구분선이 1px도 움직이지 않아야 하기 때문입니다. */
+.album { padding: 0; -webkit-user-select: none; user-select: none; }
+/* 행 높이는 .month-grid 의 --cal-row 하나로 정합니다 (여기서 따로 정하지 않음) */
 
-/* 달력 칸은 사진이 주인공 — 번호는 모서리에 작게, 장수가 여럿이면 오른쪽 위에 뱃지 */
-/* 칸 높이는 화면 폭에 맞춰 적당히 — 넓은 화면에서 세로로 너무 길어지지 않게 */
-.album-cal { grid-auto-rows: clamp(72px, 11vw, 150px); }
-.acell {
-  position: relative;
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  overflow: hidden;
-  cursor: pointer;
-  text-align: left;
-  -webkit-touch-callout: none;
-  transition: background .12s ease;
-}
-.acell:nth-child(7n) { border-right: 0; }
-.acell:hover { background: var(--surface-2); }
-.acell.is-out { background: #FCFCFD; }
+/* 사진은 칸 안쪽을 꽉 채우되 레이아웃에는 손대지 않습니다 (절대 배치 · 행 높이 그대로) */
 .acell-photo {
   position: absolute;
   inset: 0;
@@ -1338,79 +1323,53 @@ html.modal-open body {
   height: 100%;
   object-fit: cover;
   display: block;
+  z-index: 0;
 }
 .acell.is-out .acell-photo { opacity: .38; }
 
-.acell-num {
-  position: absolute;
-  left: 6px;
-  top: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.02em;
+/* 사진이 깔린 날은 날짜가 사진 위에서 읽히도록 색만 바꿉니다 (자리는 월간과 같음) */
+.acell.has-photo .mcell-num {
+  color: #fff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .8), 0 0 6px rgba(0, 0, 0, .45);
 }
-.acell.is-out .acell-num { color: var(--ink-4); font-weight: 500; }
-.acell.is-sun .acell-num { color: #B91C1C; }
-.acell.is-sat .acell-num { color: #1D4ED8; }
-.acell.has-photo .acell-num { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
-.acell.is-out .acell-num { color: var(--ink-4); }
-.acell.is-today .acell-num {
-  background: var(--ink);
-  color: #fff !important;
-  border-radius: 50%;
-  width: 18px;
-  min-width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  left: 4px;
-  top: 4px;
-  text-shadow: none;
+.acell.has-photo.is-sun .mcell-num,
+.acell.has-photo.is-sat .mcell-num,
+.acell.has-photo.is-holiday .mcell-num {
+  text-shadow: 0 0 2px rgba(0, 0, 0, .95), 0 1px 2px rgba(0, 0, 0, .85), 0 0 7px rgba(0, 0, 0, .5);
 }
+.acell.has-photo.is-out .mcell-num { color: rgba(255, 255, 255, .92); }
+/* 오늘 검은 원은 사진 위에서도 그대로 (월간과 같은 18px · 같은 자리) */
+.acell.is-today .mcell-num { text-shadow: none; }
 
+/* 장수 뱃지 — 오른쪽 아래 모서리에만 (자리만 잡고 레이아웃은 건드리지 않음) */
 .acell-badge {
   position: absolute;
   right: 3px;
-  top: 3px;
-  min-width: 16px;
-  height: 16px;
+  bottom: 3px;
+  min-width: 15px;
+  height: 15px;
   padding: 0 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: rgba(17, 24, 39, .6);
+  background: rgba(17, 24, 39, .62);
   color: #fff;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-/* 오늘 = 검은 테두리 · 고른 날 = 인디고 테두리 */
-.acell.is-today::before,
-.acell.is-selected::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-  box-shadow: inset 0 0 0 1.5px #111827;
-}
-.acell.is-selected::before { box-shadow: inset 0 0 0 2px #6366F1; }
-.acell.is-today.is-selected::before { box-shadow: inset 0 0 0 2px #6366F1; }
+/* 오늘·고른 날 테두리는 .mcell 규칙을 그대로 씁니다 */
 
-.album-hint { margin-bottom: 2px; }
+.album-hint { margin-bottom: 0; }
 
 /* ── 앨범: 고른 날짜의 사진들 ── */
 
+/* 달력 아래 구분선은 월간의 '그날 일정' 패널(.day-inline)과 같은 자리에 — 전환 시 위아래로 출렁이지 않게 */
 .album-day {
-  margin-top: 24px;
+  margin-top: 30px;
   padding: 14px 0 8px;
   border-top: 1.5px solid var(--ink);
 }
@@ -2026,7 +1985,7 @@ html.modal-open body {
   .day-add-btn { width: 21px; height: 21px; font-size: 13px; opacity: 1; }
 
   /* 월간: 한눈에 — 미니 라벨 + 살짝 사진 */
-  .month-grid { grid-auto-rows: minmax(74px, auto); }
+  .month-grid { --cal-row: 74px; }
   .mcell { padding: 4px 3px 4px; align-items: center; gap: 3px; }
   .mcell-top { gap: 2px; width: 100%; justify-content: center; }
   .mcell-count { display: none; }
@@ -2045,13 +2004,8 @@ html.modal-open body {
 
   .crop-stage { width: min(300px, calc(100vw - 76px)); }
 
-  /* 앨범: 모바일은 사진 칸을 조금 더 길게, 고른 날 사진은 3열 */
-  .album { padding: 2px 0 6px; }
-  .album-cal { grid-auto-rows: 68px; }
-  .acell-num { left: 4px; top: 4px; font-size: 10.5px; }
-  .acell.is-today .acell-num { width: 16px; min-width: 16px; height: 16px; left: 3px; top: 3px; }
-  .acell-badge { right: 2px; top: 2px; min-width: 14px; height: 14px; font-size: 9px; padding: 0 3px; }
-  .album-day { margin-top: 18px; }
+  /* 앨범: 칸 크기·날짜 자리는 월간과 똑같이 두고, 고른 날 사진만 3열 */
+  .album-day { margin-top: 20px; }
   .album-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .album-add { font-size: 12.5px; }
 
