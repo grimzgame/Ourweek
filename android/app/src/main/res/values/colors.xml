@@ -15,6 +15,24 @@
     <color name="widget_both">#FFBE185D</color>
     <color name="widget_anniv">#FFF59E0B</color>
 
+    <!-- ── v31 위젯 테마: 블랙 (밝은 배경화면용) ────────────────────────────── -->
+    <!-- 제목·디데이·평일 요일·평일 날짜: 진한 검정 -->
+    <color name="widget_black_ink">#FF111827</color>
+    <color name="widget_black_sat">#FF1D4ED8</color>
+    <color name="widget_black_sun">#FFDC2626</color>
+    <!-- 머리글 아래 가로선 -->
+    <color name="widget_black_rule">#FF111827</color>
+    <!-- 달력 칸 구분선 — 반투명 검정 30%. 1.2dp 로 그어 배율이 달라도 0px 로 사라지지 않습니다 -->
+    <color name="widget_black_line">#4D111827</color>
+
+    <!-- ── v31 위젯 테마: 화이트 (어두운 배경화면용) ──────────────────────────── -->
+    <color name="widget_white_ink">#FFFFFFFF</color>
+    <color name="widget_white_sat">#FF93C5FD</color>
+    <color name="widget_white_sun">#FFFCA5A5</color>
+    <color name="widget_white_rule">#B3FFFFFF</color>
+    <color name="widget_white_line">#80FFFFFF</color>
+    <color name="widget_white_hint">#FFD1D5DB</color>
+
     <!-- 일정 파스텔 필 — 본 앱의 필 색(css/styles.css 의 pill 배경 변수)과 같은 값 -->
     <!-- 일반 일정 -->
     <color name="widget_pill_kevin">#FFD2F2E2</color>
@@ -28,6 +46,6 @@
     <color name="widget_pill_anniv">#FFFEF3C7</color>
     <color name="widget_pill_done">#FFF1F2F4</color>
 
-    <!-- 배경이 투명하므로 칸 구분선은 살짝 비치는 회색으로 -->
-    <color name="widget_line">#1F000000</color>
+    <!-- 예전 이름 (블랙 테마) — 남아 있는 참조가 있어도 같은 값을 쓰게 둡니다 -->
+    <color name="widget_line">#4D111827</color>
 </resources>

@@ -11,8 +11,8 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 30
-        versionName = "3.0"
+        versionCode = 31
+        versionName = "3.1"
         // 웹(우리의 주간) 빌드는 v24 그대로입니다 (index.html 의 app-build=24).
         // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 픽셀 토끼 아이콘.
         // v28: 앱 아이콘 토끼를 42%(v27 의 68% 크기)·순백 #FFFFFF 로 줄이고,
@@ -22,6 +22,12 @@ android {
         // v30: 사진 여러 장 고르기 수정 — 결과 Intent 의 clipData 를 직접 읽어 고른 사진을 모두
         //      웹뷰에 넘깁니다(예전엔 parseResult 만 써서 여러 장이 null 로 떨어졌습니다).
         //      웹은 v29(앨범 '대표 사진 변경').
+        // v31: 위젯 글씨를 진하게 + 위젯을 블랙/화이트 두 가지로.
+        //      · 디데이·요일(월~금)·평일 날짜 = 진한 검정(#111827), 토 파랑 · 일/공휴일 빨강 유지
+        //      · 칸 구분선 1dp·12% → 1.2dp·30% 검정(#4D111827) (배율에 따라 0px 로 사라지던 선)
+        //      · "우리의 주간 달력 (블랙)" = 밝은 배경화면용, "우리의 주간 달력 (화이트)" =
+        //        어두운 배경화면용(흰 글씨 · 흰 오늘 알약 · 50% 흰 구분선)
+        //      · 예전 그림(Bitmap) 방식 비상용 위젯은 삭제 — 두 위젯 모두 진짜 글자(RemoteViews)
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  달력 한 칸의 배경 — 화이트 테마 (v31, 어두운 배경화면용).
+
+  왼쪽 세로선 · 위 가로선을 50% 흰색(#80FFFFFF) 1.2dp 로 긋습니다.
+  어두운 배경화면 위에서도 칸 경계가 빠짐없이 보이도록 두껍게 잡았습니다.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="1.2dp"
+        android:gravity="left|fill_vertical">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_white_line" />
+        </shape>
+    </item>
+    <item
+        android:height="1.2dp"
+        android:gravity="top|fill_horizontal">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_white_line" />
+        </shape>
+    </item>
+</layer-list>

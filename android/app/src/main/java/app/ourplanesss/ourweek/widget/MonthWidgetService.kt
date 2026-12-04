@@ -1,10 +1,11 @@
 package app.ourplanesss.ourweek.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import app.ourplanesss.ourweek.OpenTab
 
 /**
  * 위젯 달력의 **날짜 칸**을 채우는 서비스.
@@ -12,23 +13,28 @@ import app.ourplanesss.ourweek.OpenTab
  * 위젯 본체(RemoteViews)에 42개 뷰를 넣는 대신 GridView 하나만 두고, 칸은 이 서비스의
  * 어댑터가 칸마다 따로 그립니다. 칸 하나의 RemoteViews 는 7개 뷰(날짜 1 + 일정 필 2)라 작고,
  * 글씨는 런처가 시스템 폰트로 실제 해상도에 그립니다(선명).
+ *
+ * v31: 블랙·화이트 두 위젯이 같은 서비스를 씁니다. 어댑터 Intent 에 실린 테마
+ * ([WidgetTheme.EXTRA])를 읽어 칸 색(글씨·토·일·오늘 알약·구분선)을 그 위젯에 맞게 바인딩합니다.
  */
 class MonthWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
         MonthViewsFactory(
             applicationContext,
-            intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+            WidgetTheme.fromKey(intent.getStringExtra(WidgetTheme.EXTRA))
         )
 }
 
 class MonthViewsFactory(
-    private val context: android.content.Context,
-    private val appWidgetId: Int
+    private val context: Context,
+    private val appWidgetId: Int,
+    private val theme: WidgetTheme
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var cells: List<Cell> = emptyList()
     private var metrics: WidgetMetrics? = null
-    private var click: android.app.PendingIntent? = null
+    private var click: PendingIntent? = null
 
     override fun onCreate() {
         rebuild()
@@ -49,7 +55,7 @@ class MonthViewsFactory(
         val currentMetrics = metrics ?: return null
         val cell = cells.getOrNull(position) ?: return null
         return try {
-            WidgetViews.cell(context, currentMetrics, cell, click)
+            WidgetViews.cell(context, currentMetrics, cell, click, theme)
         } catch (e: Exception) {
             // 칸 하나를 못 그려도 나머지 달력은 보여 줍니다
             null
@@ -78,7 +84,7 @@ class MonthViewsFactory(
             val size = WidgetSizes.metrics(context, widthDp, heightDp, rows, !data.hasData)
             metrics = size
             cells = WidgetCalendar.cells(data, year, month, sunFirst, rows, size.maxEntries)
-            click = MonthWidgetProvider.openAppIntent(context, OpenTab.MONTH)
+            click = WidgetRefresh.openAppIntent(context)
         } catch (e: Exception) {
             metrics = null
             cells = emptyList()

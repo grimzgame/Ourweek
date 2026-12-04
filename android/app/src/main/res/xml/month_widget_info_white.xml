@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  예전 그림(Bitmap) 방식 위젯 정보 — 비상용 (BitmapMonthWidgetProvider).
-  크기·칸 값은 새 위젯과 같게 두어, 필요하면 같은 자리에 바꿔 놓을 수 있게 합니다.
+  홈 화면 달력 위젯 정보 — **화이트** (v31, 어두운 배경화면용).
+
+  크기·칸 값은 블랙 버전(month_widget_info.xml)과 완전히 같습니다 — 삼성 OneUI 에서
+  추가가 확인된 값이라 그대로 둡니다. 색만 다릅니다(흰 글씨).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/widget_description_bitmap"
-    android:initialLayout="@layout/widget_month_bitmap"
-    android:previewImage="@drawable/widget_preview"
+    android:description="@string/widget_description_white"
+    android:initialLayout="@layout/widget_month"
+    android:previewImage="@drawable/widget_preview_white"
     android:minWidth="250dp"
     android:minHeight="250dp"
     android:minResizeWidth="180dp"

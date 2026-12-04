@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 달력 맨 왼쪽 열(주 시작 요일) 칸의 배경 — 화이트 테마 (v31). 위 가로선만 긋습니다. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:height="1.2dp"
+        android:gravity="top|fill_horizontal">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_white_line" />
+        </shape>
+    </item>
+</layer-list>

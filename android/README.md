@@ -11,7 +11,7 @@
 
 1. GitHub → **Actions** → **Build Ourweek APK** → 최근 실행 → **Artifacts** 에서 `ourweek-v20-apk` 내려받기
 2. 폰에서 `app-debug.apk` 설치 (출처를 알 수 없는 앱 설치 허용 필요)
-3. 앱을 열고 구글 로그인 → 홈 화면 길게 눌러 위젯 → **우리의 주간 달력** 추가
+3. 앱을 열고 구글 로그인 → 홈 화면 길게 눌러 위젯 → **우리의 주간 달력 (블랙)** 또는 **우리의 주간 달력 (화이트)** 추가
 
 ## 직접 빌드
 
@@ -32,18 +32,20 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 | `OurweekBridge.kt` | `window.OurweekBridge.syncWidgetData(json)` 를 받아 저장하고 위젯을 다시 그립니다 |
 | `widget/WidgetStore.kt` | 받은 JSON 을 SharedPreferences(`ourweek_widget`)에 보관 |
 | `widget/WidgetData.kt` | JSON 파싱 + 날짜 계산 (java.time 대신 Calendar — minSdk 24) |
-| `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 (v28: 본체 RemoteViews 약 15뷰) |
+| `widget/ThemeMonthWidgetProvider.kt` | 위젯 공통 몸통 — 갱신·크기 변경·탭하면 앱 열기 (본체 RemoteViews 약 12뷰) |
+| `widget/MonthWidgetProvider.kt` | **블랙** 위젯 (v31, 밝은 배경화면용) |
+| `widget/WhiteMonthWidgetProvider.kt` | **화이트** 위젯 (v31, 어두운 배경화면용) |
+| `widget/WidgetRefresh.kt` | 두 위젯을 실제로 그려 붙이는 곳 (어댑터 Intent 에 테마를 실어 보냄) |
+| `widget/WidgetTheme.kt` | 테마 이름(black·white) — 안드로이드 클래스 없이 기기에서 테스트 |
 | `widget/MonthWidgetService.kt` | `RemoteViewsService` — 달력 42칸을 칸마다 작은 RemoteViews 로 그립니다 (시스템 폰트 = 선명) |
 | `widget/WidgetCalendar.kt` | 칸 배치·제목 자르기(네 글자+띄어쓰기) 계산 (기기 없이 테스트) |
 | `widget/WidgetSizes.kt` | 칸 크기(dp)에서 글자 크기(sp)·줄 수·칸 높이(px) 계산 |
 | `widget/WidgetViews.kt` | 머리글·칸 RemoteViews 조립 (Span 없이 TextView/ImageView 만) |
 | `widget/WidgetGeometry.kt` | 런처가 준 실제 칸 크기(dp) 읽기 |
-| `widget/BitmapMonthWidgetProvider.kt` | **비상용** 예전 그림 방식 위젯 (v24 그대로) — 새 위젯이 추가되지 않을 때 |
-| `widget/WidgetRenderer.kt` | 비상용 그림 위젯이 쓰는 비트맵 렌더러 |
-| `res/xml/month_widget_info.xml` | 4×4 기본, 180~420dp 리사이즈 (minWidth/minHeight 250dp — 이 값에서 삼성 OneUI 추가가 확실히 됩니다) |
+| `res/xml/month_widget_info.xml` · `month_widget_info_white.xml` | 블랙·화이트 위젯 정보 — 4×4 기본, 180~420dp 리사이즈 (minWidth/minHeight 250dp — 이 값에서 삼성 OneUI 추가가 확실히 됩니다) |
 | `res/layout/widget_month.xml` | 위젯 본체 — 머리글·요일·`GridView` 약 14뷰·깊이 3단 |
 | `res/layout/widget_cell.xml` · `widget_cell_today.xml` | 달력 한 칸 (날짜 + 일정 두 줄), 오늘 칸은 검은 알약 |
-| `res/drawable/widget_cell_grid*.xml` | 칸 구분선 — `widget_cell_grid`(왼쪽·위) · `widget_cell_grid_first`(0열, 위만) |
+| `res/drawable/widget_cell_grid*.xml` | 칸 구분선 — 블랙 `widget_cell_grid`(왼쪽·위) · `widget_cell_grid_first`(0열, 위만) / 화이트 `..._white` 두 가지 |
 
 ## 위젯이 받는 JSON (웹 → 앱)
 
@@ -78,10 +80,31 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 
 기념일 `#FEF3C7` · 끝난 일정 `#F1F2F4`(회색)은 그대로이고, 끝난 일정이 가장 먼저입니다.
 
+### 위젯 두 가지 (v31)
+
+같은 글자 위젯(RemoteViews)을 색만 바꿔 두 개 등록합니다. 둘 다 배경 투명 · 4×4 · 탭하면 월간 탭입니다.
+
+| | (블랙) — 밝은 배경화면용 | (화이트) — 어두운 배경화면용 |
+| --- | --- | --- |
+| 제목·디데이·평일 요일·평일 날짜 | 진한 검정 `#111827` | 순백 `#FFFFFF` |
+| 토요일 | `#1D4ED8` | `#93C5FD` |
+| 일요일·공휴일 | `#DC2626` | `#FCA5A5` |
+| 오늘 | 검은 알약 + 흰 글씨 | 흰 알약 + 검정 글씨 |
+| 머리글 가로선 | `#111827` | `#B3FFFFFF` |
+| 칸 구분선 (1.2dp) | `#4D111827` (30% 검정) | `#80FFFFFF` (50% 흰색) |
+
+- 칸 구분선은 v30 까지 1dp · 12% 검정이라 폰 배율에 따라 1px 도 안 되게 뭉개져 어떤 칸은 선이
+  아예 사라져 보였습니다. v31 에서 **1.2dp · 30%(블랙) / 50% 흰색(화이트)** 으로 올려
+  밝은 배경(눈 내리는 배경화면)·어두운 배경 어디서든 칸 경계가 빠짐없이 보입니다.
+- 일정 파스텔 필(아래 표)은 필 자체에 배경색이 있으므로 두 테마 모두 같은 색 그대로이고,
+  필 위 글씨도 두 테마 모두 진한 검정입니다.
+- 디데이(`💛 D+264`)는 웹 앱이 보낸 값이 있을 때만 표시합니다(설정 → 디데이 기준일이 비면
+  머리글 오른쪽이 비어 있습니다). 앱을 한 번 열면 서버 값이 위젯으로 들어옵니다.
+
 달력 칸 선은 **행 사이 가로선과 열 사이 세로선만** 긋습니다 — 맨 왼쪽(월요일 바깥)과
 맨 오른쪽(일요일 바깥)은 선 없이 열려 있어 좌우가 대칭입니다 (v29). 0열 칸만
 `widget_cell_grid_first`(가로선만)를 쓰고 나머지는 `widget_cell_grid`(왼쪽·위 선)를 씁니다.
 
-`res/drawable-nodpi/widget_preview.png` 는 위젯 고르기 화면에 보이는 미리보기입니다
+`res/drawable-nodpi/widget_preview_black.png` · `widget_preview_white.png` 는 위젯 고르기 화면에 보이는 미리보기입니다
 (위젯 화면을 그대로 옮긴 `tools/render_widget_collection.py` 가 그립니다 — 위젯 계산을 고치면
 `python3 tools/render_widget_collection.py OUT_DIR` 로 함께 다시 만들어 주세요).

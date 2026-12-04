@@ -2,7 +2,7 @@ package app.ourplanesss.ourweek
 
 import android.content.Context
 import android.webkit.JavascriptInterface
-import app.ourplanesss.ourweek.widget.MonthWidgetProvider
+import app.ourplanesss.ourweek.widget.WidgetRefresh
 import app.ourplanesss.ourweek.widget.WidgetStore
 
 /**
@@ -13,13 +13,13 @@ import app.ourplanesss.ourweek.widget.WidgetStore
  */
 class OurweekBridge(private val context: Context) {
 
-    /** 화면에 보이는 달(앞뒤 달 포함)의 일정·공휴일·디데이를 받아 위젯을 다시 그립니다. */
+    /** 화면에 보이는 달(앞뒤 달 포함)의 일정·공휴일·디데이를 받아 위젯(블랙·화이트)을 다시 그립니다. */
     @JavascriptInterface
     fun syncWidgetData(json: String?) {
         if (json.isNullOrBlank()) return
         try {
             WidgetStore.save(context, json)
-            MonthWidgetProvider.updateAll(context)
+            WidgetRefresh.updateAll(context)
         } catch (e: Throwable) {
             // 위젯 갱신이 실패해도 웹 화면은 그대로 쓸 수 있어야 합니다.
         }

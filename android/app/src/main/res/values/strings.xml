@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">우리의 주간</string>
-    <string name="widget_name">우리의 주간 달력</string>
-    <string name="widget_description">이번 달 일정을 홈 화면에서 한눈에 봅니다</string>
-    <string name="widget_name_bitmap">우리의 주간 달력 (그림)</string>
-    <string name="widget_description_bitmap">예전 그림 방식 — 새 달력 위젯이 추가되지 않을 때 쓰는 비상용</string>
+    <!-- v31: 위젯 두 가지 — 블랙(밝은 배경화면용) · 화이트(어두운 배경화면용) -->
+    <string name="widget_name">우리의 주간 달력 (블랙)</string>
+    <string name="widget_description">밝은 배경화면용 — 진한 검정 글씨 달력</string>
+    <string name="widget_name_white">우리의 주간 달력 (화이트)</string>
+    <string name="widget_description_white">어두운 배경화면용 — 흰 글씨 달력</string>
     <string name="widget_desc">우리의 주간 월 달력</string>
     <string name="pick_photo">사진 고르기</string>
     <string name="widget_empty_hint">앱을 열어 일정을 불러오세요</string>

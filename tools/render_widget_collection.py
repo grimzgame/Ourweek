@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러 — v29 기준.
+"""문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러 — v31 기준.
 
 WidgetSizes.kt / WidgetCalendar.kt 의 계산식을 그대로 옮겨, 기기 없이 위젯이 각 크기에서
 어떻게 보이는지 확인하고 위젯 고르기 썸네일(`res/drawable-nodpi/widget_preview.png`)을 만듭니다.
@@ -7,6 +7,8 @@ WidgetSizes.kt / WidgetCalendar.kt 의 계산식을 그대로 옮겨, 기기 없
     python3 tools/render_widget_collection.py OUT_DIR
 
 - 글씨는 기기와 같은 Noto Sans CJK KR 로 실제 해상도(3배)에서 그립니다 (위젯은 텍스트라 확대가 없음).
+- v31: 블랙(밝은 배경화면용) · 화이트(어두운 배경화면용) 두 테마를 그립니다.
+  칸 구분선은 두 테마 모두 1.2dp — 폰 배율에 따라 0px 로 사라지지 않게 두껍게 잡았습니다.
 """
 import calendar
 import json
@@ -31,6 +33,42 @@ HEECHAN = (0x1D, 0x4E, 0xD8, 255)
 BOTH = (0xBE, 0x18, 0x5D, 255)
 ANNIV = (0xF5, 0x9E, 0x0B, 255)
 WHITE = (255, 255, 255, 255)
+
+# ── v31 위젯 테마 (res/values/colors.xml 의 widget_black_* / widget_white_*) ──────────
+THEMES = {
+    # 블랙 — 밝은 배경화면용. 진한 검정 글씨 · 30% 검정 구분선
+    "black": dict(
+        title=INK,
+        dday=INK,
+        weekday=INK,
+        date=INK,
+        sat=(0x1D, 0x4E, 0xD8, 255),
+        sun=(0xDC, 0x26, 0x26, 255),
+        rule=INK,
+        line=(0x11, 0x18, 0x27, 0x4D),      # #4D111827
+        today_bg=INK,
+        today_text=WHITE,
+        hint=INK_4,
+    ),
+    # 화이트 — 어두운 배경화면용. 순백 글씨 · 50% 흰 구분선
+    "white": dict(
+        title=WHITE,
+        dday=WHITE,
+        weekday=WHITE,
+        date=WHITE,
+        sat=(0x93, 0xC5, 0xFD, 255),
+        sun=(0xFC, 0xA5, 0xA5, 255),
+        rule=(255, 255, 255, 0xB3),
+        line=(255, 255, 255, 0x80),          # #80FFFFFF
+        today_bg=WHITE,
+        today_text=INK,
+        hint=(0xD1, 0xD5, 0xDB, 255),
+    ),
+}
+
+def line_width(d):
+    """칸 구분선 두께 — drawable 1.2dp 와 같게. 0px 로 뭉개지지 않도록 최소 1px 보장."""
+    return max(1.0, 1.2 * d)
 
 # 일정 줄 파스텔 필 색 — res/values/colors.xml 의 widget_pill_* 와 같은 값 (일반 / 루틴)
 PILL_KEVIN = (0xD2, 0xF2, 0xE2, 255)
@@ -200,7 +238,9 @@ def draw_text(draw, xy, text, f, color, anchor="la", bold=False):
               stroke_width=1 if bold else 0, stroke_fill=color)
 
 
-def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 0)):
+def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 0),
+           theme="black"):
+    t = THEMES[theme]
     year, month = int(today[:4]), int(today[5:7])
     sun_first = payload.get("weekStart") == "sun"
     first_dow = calendar.weekday(year, month, 1)
@@ -220,14 +260,14 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
     asc, desc = title_font.getmetrics()
     header_h = max(18 * d, asc + desc)
     title_box = pad_top + (header_h - (asc + desc)) / 2
-    draw_text(draw, (pad_h, title_box), "%d년 %d월" % (year, month), title_font, INK, bold=True)
+    draw_text(draw, (pad_h, title_box), "%d년 %d월" % (year, month), title_font, t["title"], bold=True)
     dday = payload.get("dday", "")
     if dday:
         dday = "".join(ch for ch in dday if ord(ch) < 0x1F000).strip()
         f = font(m["dday_sp"] * d)
         asc2, desc2 = f.getmetrics()
         draw_text(draw, (m["width_px"] - pad_h, pad_top + (header_h - (asc2 + desc2)) / 2),
-                  dday, f, INK_4, anchor="ra")
+                  dday, f, t["dday"], anchor="ra")
         # 이모지 자리에 작은 노란 하트
         hx = m["width_px"] - pad_h - draw.textlength(dday, font=f) - 10 * d
         hy = pad_top + header_h / 2
@@ -238,7 +278,7 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
 
     # 검은 가로선
     y_rule = pad_top + header_h + 3 * d
-    draw.rectangle([pad_h, y_rule, m["width_px"] - pad_h, y_rule + max(1.0, d)], fill=INK)
+    draw.rectangle([pad_h, y_rule, m["width_px"] - pad_h, y_rule + max(1.0, d)], fill=t["rule"])
 
     # 요일
     week_font = font(m["week_sp"] * d)
@@ -247,7 +287,7 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
     names = WEEK_SUN if sun_first else WEEK_MON
     cell_w = m["cell_w_px"]
     for i, name in enumerate(names):
-        color = SAT if name == "토" else (SUN if name == "일" else INK_3)
+        color = t["sat"] if name == "토" else (t["sun"] if name == "일" else t["weekday"])
         cx = pad_h + cell_w * (i + 0.5)
         draw_text(draw, (cx, y_week + (wa + wd_ - (wa + wd_)) / 2), name, week_font, color, anchor="ma")
 
@@ -262,9 +302,10 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
         top = grid_top + m["cell_h_px"] * r
         # 칸 선 — 위(가로선)는 모든 칸, 왼쪽(세로선)은 1~6열만.
         # 0열 왼쪽은 달력 바깥이라 긋지 않습니다 (v29, 오른쪽 끝과 대칭).
+        lw = line_width(d)
         if c > 0:
-            draw.rectangle([left, top, left + max(0.7, 1 * d), top + m["cell_h_px"]], fill=LINE)
-        draw.rectangle([left, top, left + cell_w, top + max(0.7, 1 * d)], fill=LINE)
+            draw.rectangle([left, top, left + lw, top + m["cell_h_px"]], fill=t["line"])
+        draw.rectangle([left, top, left + cell_w, top + lw], fill=t["line"])
         if cell is None:
             continue
         tile = Image.new("RGBA", (cell_w_i, cell_h_i), (0, 0, 0, 0))
@@ -278,10 +319,12 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
             pill_w = text_w + 8 * d
             td.rounded_rectangle(
                 [cx - pill_w / 2, m["top_pad"], cx + pill_w / 2, m["top_pad"] + pill_h],
-                radius=pill_h / 2, fill=INK)
-            draw_text(td, (cx, m["top_pad"]), str(cell["day"]), date_font, WHITE, anchor="ma", bold=True)
+                radius=pill_h / 2, fill=t["today_bg"])
+            draw_text(td, (cx, m["top_pad"]), str(cell["day"]), date_font, t["today_text"],
+                      anchor="ma", bold=True)
         else:
-            color = SUN if cell["kind"] == "sun" else (SAT if cell["kind"] == "sat" else INK_2)
+            color = (t["sun"] if cell["kind"] == "sun"
+                     else (t["sat"] if cell["kind"] == "sat" else t["date"]))
             draw_text(td, (cx, m["top_pad"]), str(cell["day"]), date_font, color, anchor="ma")
 
         entry_font = font(m["entry_sp"] * d)
@@ -305,7 +348,7 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
 
     if not payload.get("days"):
         f = font(m["hint_sp"] * d)
-        draw_text(draw, (m["width_px"] / 2, m["height_px"] - 6 * d), "앱을 열어 일정을 불러오세요", f, INK_4, anchor="md")
+        draw_text(draw, (m["width_px"] / 2, m["height_px"] - 6 * d), "앱을 열어 일정을 불러오세요", f, t["hint"], anchor="md")
     return img, m
 
 
@@ -319,44 +362,59 @@ def checkerboard(size, a=(252, 249, 240, 255), b=(240, 236, 226, 255), step=24):
     return img
 
 
+def wallpaper(size, dark=False):
+    """미리보기용 배경화면 느낌 — 위에서 아래로 부드러운 그라데이션."""
+    top, bottom = ((22, 24, 32), (54, 60, 78)) if dark else ((248, 250, 253), (219, 229, 240))
+    img = Image.new("RGBA", size)
+    draw = ImageDraw.Draw(img)
+    h = max(1, size[1] - 1)
+    for y in range(size[1]):
+        k = y / h
+        color = tuple(int(top[i] + (bottom[i] - top[i]) * k) for i in range(3)) + (255,)
+        draw.line([(0, y), (size[0], y)], fill=color)
+    return img
+
+
 def main():
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "tmp/widget-preview")
     os.makedirs(out_dir, exist_ok=True)
     payload = json.load(open(PAYLOAD))
-    today = "2026-12-04"
+    # 미리보기는 실제 화면과 같게 — 오늘 2026-12-04, 디데이는 지금 쓰는 값(💛 D+264)
+    payload = dict(payload, today="2026-12-04", dday="\U0001F49B D+264")
+    today = payload["today"]
 
     shots = [
-        ("widget-4x4-330.png", 330, 344),
-        ("widget-4x4-380.png", 380, 396),
-        ("widget-6rows.png", 330, 344),
+        ("4x4-330", 330, 344),
+        ("4x4-380", 380, 396),
+        ("6rows", 330, 344),
     ]
     made = {}
-    for name, w, h in shots:
-        data = payload
-        if name == "widget-6rows.png":
-            data = dict(payload, today="2026-08-12")
-        img, m = render(data, w, h, data["today"], density=3.0)
-        made[name] = (img, m)
-        print("%-22s %dx%dpx rows=%d date=%.1fsp entry=%.1fsp maxEntries=%d cell=%.1fx%.1fpx" % (
-            name, img.width, img.height, m["rows"], m["date_sp"], m["entry_sp"],
-            m["max_entries"], m["cell_w_px"], m["cell_h_px"]))
+    for theme in ("black", "white"):
+        for name, w, h in shots:
+            data = dict(payload, today="2026-08-12") if name == "6rows" else payload
+            img, m = render(data, w, h, data["today"], density=3.0, theme=theme)
+            made[(theme, name)] = (img, m)
+            print("%-6s %-8s %dx%dpx rows=%d date=%.1fsp entry=%.1fsp maxEntries=%d cell=%.1fx%.1fpx" % (
+                theme, name, img.width, img.height, m["rows"], m["date_sp"], m["entry_sp"],
+                m["max_entries"], m["cell_w_px"], m["cell_h_px"]))
 
-    # 미리보기 한 장 (밝은 종이 느낌 배경 위에)
-    base = checkerboard((made["widget-4x4-330.png"][0].width + 60,
-                         made["widget-4x4-330.png"][0].height + 60))
-    base.alpha_composite(made["widget-4x4-330.png"][0], (30, 30))
-    base.save(os.path.join(out_dir, "widget-preview-card.png"))
-    for name, (img, _) in made.items():
+    # 미리보기 — 테마에 맞는 배경 위에 올린 카드 (밝은/어두운 배경화면에서 어떻게 보이는지)
+    for theme in ("black", "white"):
+        img = made[(theme, "4x4-330")][0]
+        card = wallpaper((img.width + 60, img.height + 60), dark=(theme == "white"))
+        card.alpha_composite(img, (30, 30))
+        card.save(os.path.join(out_dir, "widget-%s-wallpaper.png" % theme))
         canvas = checkerboard((img.width + 40, img.height + 40))
         canvas.alpha_composite(img, (20, 20))
-        canvas.save(os.path.join(out_dir, name))
+        canvas.save(os.path.join(out_dir, "widget-%s-4x4.png" % theme))
 
-    # 위젯 고르기 썸네일 (res/drawable-nodpi/widget_preview.png) — 2배로 그려 담습니다
-    preview, _ = render(payload, 330, 344, today, density=2.0,
-                        bg=(247, 245, 240, 255))
-    target = os.path.join(ROOT, "android/app/src/main/res/drawable-nodpi/widget_preview.png")
-    preview.save(target)
-    print("picker preview:", target, preview.size)
+    # 위젯 고르기 썸네일 (res/drawable-nodpi/widget_preview_{black,white}.png) — 2배로 그려 담습니다
+    for theme, tile_bg in (("black", (247, 245, 240, 255)), ("white", (26, 28, 35, 255))):
+        preview, _ = render(payload, 330, 344, today, density=2.0, bg=tile_bg, theme=theme)
+        target = os.path.join(ROOT, "android/app/src/main/res/drawable-nodpi/widget_preview_%s.png" % theme)
+        preview.save(target)
+        print("picker preview (%s):" % theme, target, preview.size)
+
     print("out:", out_dir)
 
 
