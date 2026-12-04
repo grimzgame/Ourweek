@@ -1280,19 +1280,21 @@ html.modal-open body {
   text-overflow: ellipsis;
 }
 .day-inline-sub { font-size: 11px; color: var(--ink-4); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.day-inline-list { list-style: none; margin: 0; padding: 9px 0 6px; display: flex; flex-direction: column; gap: 2px; }
-.day-inline .task { height: auto; min-height: 24px; cursor: default; flex-wrap: wrap; row-gap: 2px; }
-.day-inline .task.has-memo { cursor: pointer; }
-.day-inline .task.has-memo:hover { background: var(--surface-2); }
+.day-inline-list { list-style: none; margin: 0; padding: 11px 0 9px; display: flex; flex-direction: column; gap: 5px; }
+.day-inline .task {
+  height: auto; min-height: 24px; cursor: default; flex-wrap: wrap;
+  padding-top: 4px; padding-bottom: 5px; row-gap: 3px;
+}
+/* 월간 아래 패널은 보기 전용 — 누를 수 있는 줄이 아니므로 hover 강조도 없앱니다 */
+.day-inline .task:hover { background: transparent; }
 
-/* 일정 줄 아래로 펼치는 메모 — 시간 칸(34px)+간격(5px)+줄 여백(3px) = 필 시작선 42px */
+/* 일정 줄 아래에 늘 보이는 메모 — 시간 칸 + 칸 사이 간격만큼 들여써 필 시작선에 맞춥니다 */
 .task-memo {
-  /* 시간 칸 + 칸 사이 간격 만큼 들여쓰기 → 일정 필(.task-title) 시작선과 같은 세로 선 */
   flex: 0 0 calc(100% - var(--time-col, 34px) - var(--task-gap, 5px));
-  margin: 1px 0 3px calc(var(--time-col, 34px) + var(--task-gap, 5px));
+  margin: 3px 0 1px calc(var(--time-col, 34px) + var(--task-gap, 5px));
   min-width: 0;
   font-size: 11px;
-  line-height: 1.55;
+  line-height: 1.7;
   color: var(--ink-3);
   letter-spacing: -.005em;
   white-space: pre-wrap;

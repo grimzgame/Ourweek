@@ -28,12 +28,11 @@
     deletePrompt: null, // 루틴 삭제 질문 { id, occIso }
     photoIso: null,    // 사진을 넣으려는 날짜
     cropOpen: false,
-    memoOpen: null,      // 월간 아래 패널에서 펼쳐 둔 메모(일정 id)
     viewerIso: null,     // 앨범에서 크게 보고 있는 사진의 날짜
   };
 
   const el = {};
-  const BUILD = '26';
+  const BUILD = '27';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -728,7 +727,6 @@
     view.mode = 'month';
     view.monthAnchor = U.startOfMonth(iso);
     view.dayIso = iso;
-    view.memoOpen = null;
     render();
     requestAnimationFrame(() => {
       try { if (el.dayPanel) el.dayPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -1133,7 +1131,6 @@
   function selectDay(iso) {
     if (!U.isISO(iso)) return;
     view.dayIso = iso;
-    view.memoOpen = null;
     render();
     if (!el.dayPanel) return;
     requestAnimationFrame(() => {
@@ -1178,16 +1175,14 @@
         : '<span class="task-time is-empty" aria-hidden="true"></span>');
       if (t.routine) bits.push('<span class="task-cadence">' + (ROUTINE_LABEL[t.routine] || '루틴') + '</span>');
       bits.push('<span class="task-title"><span class="task-text">' + esc(t.title) + '</span></span>');
-      /* 주간에서 남긴 메모는 눌렀을 때만 그 줄 아래에 가볍게 펼칩니다. */
+      /* 주간에서 남긴 메모는 접지 않고 그 줄 아래에 늘 보이게 합니다. */
       const memo = (t.memo || '').trim();
-      const memoOpen = !!memo && view.memoOpen === t.id;
       return '<li class="task task-wide' + (done ? ' is-done' : '') + (t.routine ? ' is-routine' : '') +
-        (memo ? ' has-memo' : '') + (memoOpen ? ' is-memo-open' : '') +
+        (memo ? ' has-memo' : '') +
         '" role="note" data-task-id="' + t.id + '" data-occur="' + iso + '" data-who="' + t.who +
-        '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off"' +
-        (memo ? ' tabindex="0" aria-expanded="' + (memoOpen ? 'true' : 'false') + '"' : '') + '>' +
+        '" data-routine="' + (t.routine ? 'routine' : 'normal') + '" data-drag="off">' +
         bits.join('') +
-        (memo ? '<div class="task-memo"' + (memoOpen ? '' : ' hidden') + '>' + esc(memo) + '</div>' : '') +
+        (memo ? '<div class="task-memo">' + esc(memo) + '</div>' : '') +
         '</li>';
     }).join('');
     el.dayPanelList.innerHTML = rowsHtml || '<li class="day-empty">이 날은 아직 비어 있어요.</li>';
@@ -1834,28 +1829,6 @@
         if (prev) toast('사진 삭제!', '취소', function () { S.setPhoto(iso, prev); });
       }
     });
-    /* 월간 아래 패널: 메모가 있는 일정을 누르면 그 줄 아래에 메모를 펼치고, 다시 누르면 접습니다. */
-    function toggleDayMemo(row) {
-      const id = row.getAttribute('data-task-id');
-      const box = row.querySelector('.task-memo');
-      if (!id || !box) return;
-      const open = view.memoOpen !== id;
-      view.memoOpen = open ? id : null;
-      row.classList.toggle('is-memo-open', open);
-      row.setAttribute('aria-expanded', open ? 'true' : 'false');
-      box.hidden = !open;
-    }
-    on(el.dayPanelList, 'click', e => {
-      const row = e.target.closest ? e.target.closest('.task.has-memo') : null;
-      if (row) toggleDayMemo(row);
-    });
-    on(el.dayPanelList, 'keydown', e => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      if (!e.target.classList || !e.target.classList.contains('has-memo')) return;
-      e.preventDefault();
-      toggleDayMemo(e.target);
-    });
-
     on(el.dayPhoto, 'change', e => {
       if (!e.target.matches || !e.target.matches('#dayPhotoCaption')) return;
       const iso = view.dayIso;
@@ -2208,7 +2181,6 @@
     if (view.mode === 'month') {
       view.monthAnchor = U.startOfMonth(iso);
       view.dayIso = iso;
-      view.memoOpen = null;
     } else {
       view.mode = 'week';
       view.anchor = U.startOfWeek(iso, S.get().settings.weekStart);
@@ -2270,7 +2242,6 @@
       view.monthAnchor = U.startOfMonth(iso);
       /* 월간은 아래 사진·일정 패널까지 오늘로 맞춥니다 (날짜 글자를 누르면 오늘로) */
       view.dayIso = iso;
-      view.memoOpen = null;
     }
     view.anchor = U.startOfWeek(iso, data.settings.weekStart);
     render();
