@@ -35,7 +35,7 @@
   };
 
   const el = {};
-  const BUILD = '29';
+  const BUILD = '30';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -808,6 +808,39 @@
     if (list.length < 2) return;
     const at = list.indexOf(view.viewerPhotoId);
     view.viewerPhotoId = list[(at + delta + list.length) % list.length];
+    showViewerPhoto();
+  }
+
+  /* 크게 보기에서 좌우로 밀어 넘기기 — 그 날짜(viewerList) 안에서만 움직입니다. */
+  const VIEWER_SWIPE_MIN = 40;                                  // 이보다 덜 움직이면 누르기
+  const viewerSwipe = { tracking: false, x: 0, y: 0 };
+
+  function viewerSwipeStart(x, y) {
+    if (!view.viewerPhotoId) return;
+    viewerSwipe.tracking = true;
+    viewerSwipe.x = x;
+    viewerSwipe.y = y;
+  }
+
+  function viewerSwipeEnd(x, y) {
+    if (!viewerSwipe.tracking) return;
+    viewerSwipe.tracking = false;
+    const dx = x - viewerSwipe.x;
+    const dy = y - viewerSwipe.y;
+    if (Math.abs(dx) < VIEWER_SWIPE_MIN) return;                // 살짝 움직인 건 누르기
+    if (Math.abs(dx) <= Math.abs(dy)) return;                   // 세로로 민 건 스크롤
+    stepViewerBySwipe(dx < 0 ? 1 : -1);                         // 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전
+  }
+
+  /** 버튼과 달리 첫 장·마지막 장에서는 넘어가지 않고 그대로 멈춥니다. */
+  function stepViewerBySwipe(delta) {
+    const list = view.viewerList || [];
+    if (list.length < 2) return;
+    const at = list.indexOf(view.viewerPhotoId);
+    if (at < 0) return;
+    const to = at + delta;
+    if (to < 0 || to >= list.length) return;                    // 끝 — 다른 날짜 사진으로도 가지 않습니다
+    view.viewerPhotoId = list[to];
     showViewerPhoto();
   }
 
@@ -1863,6 +1896,37 @@
     bindTap(el.viewerPrev, () => stepViewer(-1));
     bindTap(el.viewerNext, () => stepViewer(1));
     bindTap(el.viewerCover, setViewerPhotoAsCover);
+
+    /* 크게 보기 카드(사진·기록·빈 곳) 안에서 좌우로 밀면 이전/다음 사진 */
+    on(el.viewer, 'touchstart', e => {
+      if (e.target.closest && e.target.closest('button')) { viewerSwipe.tracking = false; return; }
+      if (!e.touches || e.touches.length !== 1) { viewerSwipe.tracking = false; return; }
+      viewerSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    on(el.viewer, 'touchmove', e => {
+      if (!viewerSwipe.tracking || !e.cancelable) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      // 가로로 미는 중에는 세로 스크롤에 뺏기지 않게 막습니다
+      if (Math.abs(t.clientX - viewerSwipe.x) > Math.abs(t.clientY - viewerSwipe.y)) e.preventDefault();
+    }, { passive: false });
+    on(el.viewer, 'touchend', e => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) { viewerSwipe.tracking = false; return; }
+      viewerSwipeEnd(t.clientX, t.clientY);
+    }, { passive: true });
+    on(el.viewer, 'touchcancel', () => { viewerSwipe.tracking = false; }, { passive: true });
+    /* 마우스로 끌어도 됩니다 */
+    on(el.viewer, 'pointerdown', e => {
+      if (e.pointerType === 'touch') return;
+      if (e.target.closest && e.target.closest('button')) return;
+      viewerSwipeStart(e.clientX, e.clientY);
+    });
+    on(el.viewer, 'pointerup', e => {
+      if (e.pointerType === 'touch') return;
+      viewerSwipeEnd(e.clientX, e.clientY);
+    });
+    on(el.viewer, 'pointercancel', () => { viewerSwipe.tracking = false; });
 
     /* 연·월 바로 가기 (날짜 글자를 길게 누르면) */
     bindTap(el.jumpClose, closeJump);

@@ -12,7 +12,7 @@
   · 기기에 coverAt 이 저장되고, 새로 열어도(저장소 그대로) 대표가 유지됨
   · 대표 사진을 지우면 남은 사진 중 첫 장이 대표로 돌아감
   · 사진을 더 담아도 대표는 그대로
-  · 웹 빌드 표시가 29
+  · 웹 빌드 표시가 30 이상
 """
 import base64
 import io
@@ -134,10 +134,10 @@ def main():
 
             # ── 1) 대표 없음 → 첫 사진이 달력 칸 ──
             page, errs = open_page(browser, base, PHOTOS_MIXED)
-            ok &= check("웹 빌드 29", page.evaluate(
-                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "29")
-            ok &= check("index 가 store.js?v=29 로 부름", page.evaluate(
-                "() => !!document.querySelector('script[src=\"js/store.js?v=29\"]')"))
+            ok &= check("웹 빌드 30", page.evaluate(
+                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "30")
+            ok &= check("index 가 store.js?v=30 로 부름", page.evaluate(
+                "() => !!document.querySelector('script[src=\"js/store.js?v=30\"]')"))
             page.click('[data-view="album"]')
             page.wait_for_timeout(350)
             page.click(cell)

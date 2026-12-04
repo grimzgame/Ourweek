@@ -1612,9 +1612,10 @@ html.modal-open body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.viewer-body { padding: 14px 18px 4px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.viewer-frame { width: 100%; aspect-ratio: 1 / 1; background: var(--surface-3); overflow: hidden; }
-.viewer-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.viewer-body { padding: 14px 18px 4px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+/* 좌우 밀기는 사진 넘기기로 잡고, 세로 스크롤만 브라우저에 넘깁니다 */
+.viewer-frame { width: 100%; aspect-ratio: 1 / 1; background: var(--surface-3); overflow: hidden; touch-action: pan-y; }
+.viewer-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .viewer-text:empty { display: none; }
 .viewer-cap-label {
   display: block;
