@@ -11,10 +11,12 @@ android {
         applicationId = "app.ourplanesss.ourweek"
         minSdk = 24
         targetSdk = 34
-        versionCode = 27
-        versionName = "2.7"
+        versionCode = 28
+        versionName = "2.8"
         // 웹(우리의 주간) 빌드는 v24 그대로입니다 (index.html 의 app-build=24).
-        // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 새 앱 아이콘(구름·하트).
+        // v27: 위젯을 진짜 글자(RemoteViewsService + GridView)로 바꿔 선명하게 + 픽셀 토끼 아이콘.
+        // v28: 앱 아이콘 토끼를 42%(v27 의 68% 크기)·순백 #FFFFFF 로 줄이고,
+        //      위젯 칸의 색 막대를 본 앱과 같은 파스텔 필 + 가운데 정렬 글씨로 바꿨습니다.
         //
         // 주소는 web.app 이 아니라 firebaseapp.com 입니다. 구글 로그인은
         // ourplanesss.firebaseapp.com/__/auth/handler 를 거쳐 돌아오는데,

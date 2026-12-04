@@ -5,7 +5,7 @@ package app.ourplanesss.ourweek.widget
  * (test/…/WidgetCalendarTest.kt). 실제 뷰 조립은 [WidgetViews] 가 합니다.
  */
 
-/** 일정 담당자 — 위젯에서는 색 막대 색으로만 쓰입니다. */
+/** 일정 담당자 — 위젯에서는 일정 줄의 파스텔 필 배경색으로 쓰입니다. */
 enum class Owner { KEVIN, HEECHAN, BOTH, ANNIV }
 
 /** 날짜 숫자 색 종류 */

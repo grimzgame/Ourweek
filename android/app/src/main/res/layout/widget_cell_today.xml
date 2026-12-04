@@ -3,7 +3,7 @@
   달력 한 칸 — 오늘 칸.
   앱 화면의 검은 원을 그대로 옮겨, 날짜에 검은 알약 배경 + 흰 굵은 글씨를 씁니다.
   (Span 대신 배경 drawable 을 써서 RemoteViews 직렬화 위험을 없앴습니다.)
-  나머지 구조는 widget_cell.xml 과 같습니다.
+  일정 줄은 widget_cell.xml 과 같습니다 — 파스텔 필 + 가운데 정렬(색은 WidgetViews 가 바꿉니다).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cell_root"
@@ -36,63 +36,33 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/cell_row1"
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/cell_entry1"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/widget_pill_both"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingLeft="3dp"
+        android:paddingRight="3dp"
+        android:textColor="@color/ink"
+        android:textSize="9sp" />
 
-        <ImageView
-            android:id="@+id/cell_bar1"
-            android:layout_width="2dp"
-            android:layout_height="6dp"
-            android:adjustViewBounds="false"
-            android:contentDescription="@null"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_bar_both" />
-
-        <TextView
-            android:id="@+id/cell_text1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/ink"
-            android:textSize="9sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/cell_row2"
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/cell_entry2"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/cell_bar2"
-            android:layout_width="2dp"
-            android:layout_height="6dp"
-            android:adjustViewBounds="false"
-            android:contentDescription="@null"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_bar_both" />
-
-        <TextView
-            android:id="@+id/cell_text2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/ink"
-            android:textSize="9sp" />
-    </LinearLayout>
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/widget_pill_both"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingLeft="3dp"
+        android:paddingRight="3dp"
+        android:textColor="@color/ink"
+        android:textSize="9sp" />
 </LinearLayout>

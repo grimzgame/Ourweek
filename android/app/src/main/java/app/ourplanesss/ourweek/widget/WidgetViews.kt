@@ -10,10 +10,14 @@ import app.ourplanesss.ourweek.R
 /**
  * 위젯의 RemoteViews 조립 — 머리글 한 장 + 날짜 칸마다 한 장.
  *
- * 뷰를 아주 적게 쓰고(위젯 본체 약 12개), 칸마다 별도의 RemoteViews 를 만들어
+ * 뷰를 아주 적게 쓰고(위젯 본체 약 12개, 칸 하나 7개), 칸마다 별도의 RemoteViews 를 만들어
  * 런처가 **시스템 폰트 그대로 실제 해상도로** 그리게 합니다. 그래서 글씨가 늘어나 뭉개지지
  * 않습니다(Bitmap 방식의 흐림 원인 제거). Span 은 쓰지 않고, 위젯에서 지원되는
  * 클래스(LinearLayout·TextView·ImageView·GridView)만 씁니다.
+ *
+ * v28 칸: 왼쪽 색 막대 대신 **본 앱과 같은 파스텔 필 배경 + 가운데 정렬 글씨**.
+ * 필 색은 정적 shape drawable 을 `setBackgroundResource` 로 갈아 끼웁니다
+ * (View.setBackgroundResource 는 @RemotableViewMethod 라 위젯에서 그대로 동작합니다).
  */
 object WidgetViews {
 
@@ -88,8 +92,8 @@ object WidgetViews {
         views.setTextViewTextSize(R.id.cell_date, TypedValue.COMPLEX_UNIT_SP, metrics.dateSp)
         if (!cell.today) views.setTextColor(R.id.cell_date, dateColor(context, cell.dateKind))
 
-        bindEntry(views, context, metrics, R.id.cell_row1, R.id.cell_bar1, R.id.cell_text1, cell.entries.getOrNull(0))
-        bindEntry(views, context, metrics, R.id.cell_row2, R.id.cell_bar2, R.id.cell_text2, cell.entries.getOrNull(1))
+        bindEntry(views, context, metrics, R.id.cell_entry1, cell.entries.getOrNull(0))
+        bindEntry(views, context, metrics, R.id.cell_entry2, cell.entries.getOrNull(1))
 
         val density = context.resources.displayMetrics.density
         val padH = (1f * density).toInt().coerceAtLeast(1)
@@ -109,31 +113,30 @@ object WidgetViews {
         views: RemoteViews,
         context: Context,
         metrics: WidgetMetrics,
-        rowId: Int,
-        barId: Int,
         textId: Int,
         entry: CellEntry?
     ) {
         if (entry == null) {
-            views.setViewVisibility(rowId, View.GONE)
+            views.setViewVisibility(textId, View.GONE)
             return
         }
-        views.setViewVisibility(rowId, View.VISIBLE)
+        views.setViewVisibility(textId, View.VISIBLE)
         views.setTextViewText(textId, entry.title)
         views.setTextViewTextSize(textId, TypedValue.COMPLEX_UNIT_SP, metrics.entrySp)
         views.setTextColor(
             textId,
             context.getColor(if (entry.done) R.color.widget_ink_4 else R.color.ink)
         )
-        views.setImageViewResource(barId, barFor(entry))
+        views.setInt(textId, "setBackgroundResource", pillFor(entry))
     }
 
-    private fun barFor(entry: CellEntry): Int = when {
-        entry.done -> R.drawable.widget_bar_done
-        entry.owner == Owner.KEVIN -> R.drawable.widget_bar_kevin
-        entry.owner == Owner.HEECHAN -> R.drawable.widget_bar_heech
-        entry.owner == Owner.ANNIV -> R.drawable.widget_bar_anniv
-        else -> R.drawable.widget_bar_both
+    /** 일정 한 줄의 파스텔 필 — 본 앱과 같은 담당자 색, 끝난 일정은 연한 회색. */
+    private fun pillFor(entry: CellEntry): Int = when {
+        entry.done -> R.drawable.widget_pill_done
+        entry.owner == Owner.KEVIN -> R.drawable.widget_pill_kevin
+        entry.owner == Owner.HEECHAN -> R.drawable.widget_pill_heech
+        entry.owner == Owner.ANNIV -> R.drawable.widget_pill_anniv
+        else -> R.drawable.widget_pill_both
     }
 
     private fun dateColor(context: Context, kind: DateKind): Int = when (kind) {

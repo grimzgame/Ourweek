@@ -10,7 +10,7 @@ import app.ourplanesss.ourweek.OpenTab
  * 위젯 달력의 **날짜 칸**을 채우는 서비스.
  *
  * 위젯 본체(RemoteViews)에 42개 뷰를 넣는 대신 GridView 하나만 두고, 칸은 이 서비스의
- * 어댑터가 칸마다 따로 그립니다. 칸 하나의 RemoteViews 는 9개 뷰 정도라 작고,
+ * 어댑터가 칸마다 따로 그립니다. 칸 하나의 RemoteViews 는 7개 뷰(날짜 1 + 일정 필 2)라 작고,
  * 글씨는 런처가 시스템 폰트로 실제 해상도에 그립니다(선명).
  */
 class MonthWidgetService : RemoteViewsService() {

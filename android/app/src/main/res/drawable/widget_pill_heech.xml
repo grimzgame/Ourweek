@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 일정 파스텔 필 — 희찬 (파랑). 본 앱의 필 색(#D3E2FC)과 같습니다.
+     글자 줄 안에서 위아래 1dp 만 띄워 알약처럼 보이게 합니다 (뷰 높이는 그대로). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:top="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_pill_heech" />
+            <corners android:radius="5dp" />
+        </shape>
+    </item>
+</layer-list>

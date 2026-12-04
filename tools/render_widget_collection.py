@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v27 문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러.
+"""v28 문자 위젯(RemoteViewsService + GridView) 미리보기 렌더러.
 
 WidgetSizes.kt / WidgetCalendar.kt 의 계산식을 그대로 옮겨, 기기 없이 위젯이 각 크기에서
 어떻게 보이는지 확인하고 위젯 고르기 썸네일(`res/drawable-nodpi/widget_preview.png`)을 만듭니다.
@@ -31,6 +31,13 @@ HEECHAN = (0x1D, 0x4E, 0xD8, 255)
 BOTH = (0xBE, 0x18, 0x5D, 255)
 ANNIV = (0xF5, 0x9E, 0x0B, 255)
 WHITE = (255, 255, 255, 255)
+
+# 일정 줄 파스텔 필 색 — res/values/colors.xml 의 widget_pill_* 와 같은 값
+PILL_KEVIN = (0xD2, 0xF2, 0xE2, 255)
+PILL_HEECHAN = (0xD3, 0xE2, 0xFC, 255)
+PILL_BOTH = (0xFB, 0xD5, 0xE4, 255)
+PILL_ANNIV = (0xFE, 0xF3, 0xC7, 255)
+PILL_DONE = (0xF1, 0xF2, 0xF4, 255)
 
 WEEK_MON = ["월", "화", "수", "목", "금", "토", "일"]
 WEEK_SUN = ["일", "월", "화", "수", "목", "금", "토"]
@@ -168,7 +175,7 @@ def month_cells(payload, year, month, sun_first, rows, max_entries, today):
     return cells
 
 
-OWNER_COLOR = dict(kevin=KEVIN, heechan=HEECHAN, both=BOTH, anniv=ANNIV)
+OWNER_PILL = dict(kevin=PILL_KEVIN, heechan=PILL_HEECHAN, both=PILL_BOTH, anniv=PILL_ANNIV)
 
 
 def draw_text(draw, xy, text, f, color, anchor="la", bold=False):
@@ -262,12 +269,18 @@ def render(payload, width_dp, height_dp, today, density=3.0, bg=(255, 255, 255, 
         ea, ed = entry_font.getmetrics()
         y = m["top_pad"] + m["date_line"]
         for entry in cell["entries"]:
-            bar_h = min(m["entry_line"] * 0.62, 6 * d)
-            bar_top = y + (m["entry_line"] - bar_h) / 2
-            color = INK_4 if entry["done"] else OWNER_COLOR[entry["owner"]]
-            td.rectangle([1 * d, bar_top, 1 * d + 2 * d, bar_top + bar_h], fill=color)
-            draw_text(td, (1 * d + 2 * d + 2 * d, y + (m["entry_line"] - (ea + ed)) / 2),
-                      entry["title"], entry_font, INK_4 if entry["done"] else INK)
+            # 본 앱처럼 글자에 맞춰 줄어드는 파스텔 필 — 칸 가운데에 놓고 글씨도 가운데
+            done = entry["done"]
+            fill = PILL_DONE if done else OWNER_PILL[entry["owner"]]
+            ink = INK_4 if done else INK
+            text_w = td.textlength(entry["title"], font=entry_font)
+            pill_w = min(cell_w_i - 2 * d, text_w + 6 * d)
+            pill_h = (ea + ed) - 2 * d
+            px0 = (cell_w_i - pill_w) / 2
+            td.rounded_rectangle([px0, y + 1 * d, px0 + pill_w, y + 1 * d + pill_h],
+                                 radius=min(5 * d, pill_h / 2), fill=fill)
+            draw_text(td, (cell_w_i / 2, y + (ea + ed) / 2), entry["title"], entry_font, ink,
+                      anchor="mm")
             y += m["entry_line"]
         img.alpha_composite(tile, (int(round(left)), int(round(top))))
 

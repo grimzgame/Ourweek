@@ -32,7 +32,7 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 | `OurweekBridge.kt` | `window.OurweekBridge.syncWidgetData(json)` 를 받아 저장하고 위젯을 다시 그립니다 |
 | `widget/WidgetStore.kt` | 받은 JSON 을 SharedPreferences(`ourweek_widget`)에 보관 |
 | `widget/WidgetData.kt` | JSON 파싱 + 날짜 계산 (java.time 대신 Calendar — minSdk 24) |
-| `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 (v27: 본체 RemoteViews 약 14뷰) |
+| `widget/MonthWidgetProvider.kt` | `AppWidgetProvider` — 갱신·크기 변경·탭하면 앱 열기 (v28: 본체 RemoteViews 약 15뷰) |
 | `widget/MonthWidgetService.kt` | `RemoteViewsService` — 달력 42칸을 칸마다 작은 RemoteViews 로 그립니다 (시스템 폰트 = 선명) |
 | `widget/WidgetCalendar.kt` | 칸 배치·제목 자르기(네 글자+띄어쓰기) 계산 (기기 없이 테스트) |
 | `widget/WidgetSizes.kt` | 칸 크기(dp)에서 글자 크기(sp)·줄 수·칸 높이(px) 계산 |
@@ -64,7 +64,8 @@ JDK 17 과 Android SDK(플랫폼 34, 빌드 도구 34.0.0)가 필요합니다. G
 
 웹 앱과 같은 값을 씁니다 — 흰 종이, 직각, 검은 글씨, 담당 색(병천 초록 `#15803D` · 희찬 파랑 `#1D4ED8` · 같이 핑크 `#BE185D`),
 오늘은 검은 원, 토 파랑 `#1D4ED8` · 일·공휴일 빨강 `#B91C1C`. 위젯은 7×n 칸에 일정을 최대 2개까지
-담당 색 바 + 짧은 제목으로 보여 주고, 칸이 낮으면 색 점만 찍습니다.
+**본 앱과 같은 파스텔 필**(병천 `#D2F2E2` · 희찬 `#D3E2FC` · 같이 `#FBD5E4` · 기념일 `#FEF3C7`, 끝난 일정은 `#F1F2F4` 회색)에
+가운데 정렬한 진한 글씨로 보여 줍니다 (v28 — v27 의 왼쪽 색 막대는 없앴습니다).
 
 `res/drawable-nodpi/widget_preview.png` 는 위젯 고르기 화면에 보이는 미리보기입니다
 (위젯 화면을 그대로 옮긴 `tools/render_widget_collection.py` 가 그립니다 — 위젯 계산을 고치면
