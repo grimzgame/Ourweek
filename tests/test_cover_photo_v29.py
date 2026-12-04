@@ -134,10 +134,10 @@ def main():
 
             # ── 1) 대표 없음 → 첫 사진이 달력 칸 ──
             page, errs = open_page(browser, base, PHOTOS_MIXED)
-            ok &= check("웹 빌드 30", page.evaluate(
-                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "30")
-            ok &= check("index 가 store.js?v=30 로 부름", page.evaluate(
-                "() => !!document.querySelector('script[src=\"js/store.js?v=30\"]')"))
+            ok &= check("웹 빌드 31", page.evaluate(
+                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "31")
+            ok &= check("index 가 store.js?v=31 로 부름", page.evaluate(
+                "() => !!document.querySelector('script[src=\"js/store.js?v=31\"]')"))
             page.click('[data-view="album"]')
             page.wait_for_timeout(350)
             page.click(cell)

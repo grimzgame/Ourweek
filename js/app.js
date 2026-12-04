@@ -35,7 +35,7 @@
   };
 
   const el = {};
-  const BUILD = '30';
+  const BUILD = '31';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */

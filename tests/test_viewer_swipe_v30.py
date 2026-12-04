@@ -12,7 +12,7 @@
   · 사진이 한 장뿐인 날은 밀어도 그대로
   · 기존 ‹ › 버튼은 그대로 동작
   · 사진 영역 touch-action 이 pan-y (가로 밀기를 스크롤이 먹지 않음)
-  · 웹 빌드 30 / index ?v=30 / sw v30
+  · 웹 빌드 31 / index ?v=31 / sw v31
 """
 import base64
 import io
@@ -180,12 +180,12 @@ def main():
             page, errs = open_page(browser, base)
 
             # ── 0) 빌드 ──
-            ok &= check("웹 빌드 30", page.evaluate(
-                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "30")
-            ok &= check("index 가 app.js?v=30 으로 부름", page.evaluate(
-                "() => !!document.querySelector('script[src=\"js/app.js?v=30\"]')"))
+            ok &= check("웹 빌드 31", page.evaluate(
+                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "31")
+            ok &= check("index 가 app.js?v=31 으로 부름", page.evaluate(
+                "() => !!document.querySelector('script[src=\"js/app.js?v=31\"]')"))
             sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-            ok &= check("sw.js v30 캐시", "ourweek-v30" in sw and "./js/app.js?v=30" in sw)
+            ok &= check("sw.js v31 캐시", "ourweek-v31" in sw and "./js/app.js?v=31" in sw)
 
             # ── 1) 3장짜리 날 — 크게 보기 ──
             open_day(page, DAY_A, 1)
