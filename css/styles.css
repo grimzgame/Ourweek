@@ -1426,9 +1426,28 @@ html.modal-open body {
   overflow: hidden;
   cursor: pointer;
 }
-.aphoto-open img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .12s ease; }
+.aphoto-open img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .12s ease; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .aphoto-open:hover img { opacity: .9; }
 .aphoto-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* 꾹 눌러 옮기기 — 원래 자리는 비어 있고, 들린 사본이 손가락을 따라갑니다 */
+body.reordering-photos { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.aphoto.is-photo-dragging { opacity: .28; outline: 1.5px dashed var(--ink-3); outline-offset: -1.5px; }
+.aphoto.is-photo-dragging .aphoto-open img { transition: none; }
+.aphoto-ghost {
+  position: fixed;
+  z-index: 90;
+  margin: 0;
+  pointer-events: none;
+  transform: scale(1.06) rotate(-1deg);
+  box-shadow: 0 14px 30px rgba(17, 24, 39, .28), 0 2px 6px rgba(17, 24, 39, .18);
+  opacity: .96;
+  will-change: left, top;
+}
+.aphoto-ghost .aphoto-del, .aphoto-ghost .aphoto-cover { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .aphoto-ghost { transform: none; }
+}
 .aphoto-del {
   position: absolute;
   right: 4px;

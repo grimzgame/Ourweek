@@ -13,7 +13,7 @@
   · 오늘 검은 원(4)의 자리·크기가 같다
   · 달력 아래 구분선('12월 4일' 위 검은 선)의 y 가 같다
   · 사진이 있는 날·장수 뱃지가 있는 날도 행 높이·날짜 자리가 그대로다
-  · 웹 빌드 32 / index ?v=32 / sw v32
+  · 웹 빌드 33 / index ?v=33 / sw v33
 
 스크린샷: downloads/ourweek-v32-month-tab.png, downloads/ourweek-v32-album-tab.png
 """
@@ -132,12 +132,12 @@ def main():
             page.wait_for_timeout(700)
 
             # ── 0) 빌드 ──
-            ok &= check("웹 빌드 32", page.evaluate(
-                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "32")
-            ok &= check("index 가 app.js?v=32 로 부름", page.evaluate(
-                "() => !!document.querySelector('script[src=\"js/app.js?v=32\"]')"))
+            ok &= check("웹 빌드 33", page.evaluate(
+                "() => document.querySelector('meta[name=app-build]').getAttribute('content')") == "33")
+            ok &= check("index 가 app.js?v=33 로 부름", page.evaluate(
+                "() => !!document.querySelector('script[src=\"js/app.js?v=33\"]')"))
             sw = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-            ok &= check("sw.js v32 캐시", "ourweek-v32" in sw and "./js/app.js?v=32" in sw)
+            ok &= check("sw.js v33 캐시", "ourweek-v33" in sw and "./js/app.js?v=33" in sw)
 
             # ── 1) 2026년 12월 (5주) — 월간 → 앨범 ──
             page.click('[data-view="month"]')

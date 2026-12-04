@@ -420,11 +420,35 @@
       // 대표 사진 표시: 고른 시각(ms). 그날 사진 중 이 값이 가장 큰 사진이 달력 칸 썸네일이 됩니다.
       // 0/없음 = 한 번도 대표로 고르지 않음 → 그날 첫 사진이 대표.
       coverAt: Math.max(0, Number(raw.coverAt) || 0),
+      // 꾹 눌러 옮긴 순서(작을수록 앞). null/없음 = 아직 순서를 정하지 않은 사진 (예전 사진·다른 기기에서 담은 사진).
+      order: photoOrderValue(raw.order),
     };
   }
 
-  /** 예전(날짜 하나 = 사진 하나) 사진이 그날의 첫 번째로 오도록 정렬합니다. */
+  /** 사진의 정한 순서 값 — 없거나 숫자가 아니면 null. */
+  function photoOrderValue(raw) {
+    if (raw == null || raw === '') return null;
+    const n = Number(raw);
+    return isFinite(n) ? n : null;
+  }
+
+  function orderOf(photo) {
+    return photoOrderValue(photo && photo.order);
+  }
+
+  /**
+   * 그날 사진의 순서: 꾹 눌러 정한 순서(order) 오름차순 → 정한 적 없는 사진은
+   * 예전(날짜 하나 = 사진 하나) 사진이 먼저, 그다음 담은 순서(createdAt).
+   */
   function comparePhotos(a, b) {
+    const oa = orderOf(a), ob = orderOf(b);
+    if (oa !== null && ob !== null) {
+      if (oa !== ob) return oa - ob;
+    } else if (oa !== null) {
+      return -1;                     // 순서를 정해 둔 사진이 앞으로
+    } else if (ob !== null) {
+      return 1;
+    }
     const legacyA = a.id === a.iso ? 0 : 1;
     const legacyB = b.id === b.iso ? 0 : 1;
     if (legacyA !== legacyB) return legacyA - legacyB;
@@ -544,7 +568,7 @@
     if (state.mode === 'firebase' && state.auth.allowed) {
       const ref = photoDocRef(photo.id);
       if (ref) {
-        fb.setDoc(ref, {
+        const doc = {
           iso: photo.iso,
           imageDataUrl: photo.imageDataUrl,
           caption: photo.caption || '',
@@ -552,7 +576,11 @@
           coverAt: Math.max(0, Number(photo.coverAt) || 0),
           updatedAt: fb.serverTimestamp(),
           updatedBy: (state.auth.user && state.auth.user.uid) || null,
-        }, { merge: true }).catch(function (e) {
+        };
+        // 순서를 정한 사진만 order 를 적습니다 (예전 사진 문서에 0 을 덮어쓰지 않게)
+        const ord = orderOf(photo);
+        if (ord !== null) doc.order = ord;
+        fb.setDoc(ref, doc, { merge: true }).catch(function (e) {
           console.warn('사진 동기화 실패', e);
           state.error = '사진을 서버에 저장하지 못했어요.';
           emit();
@@ -570,6 +598,13 @@
     const image = patch && patch.imageDataUrl != null ? String(patch.imageDataUrl) : '';
     if (!image) return null;
     const now = new Date().toISOString();
+    // 그날 사진의 순서를 한 번이라도 정해 두었으면, 새 사진은 맨 뒤에 붙입니다.
+    let maxOrder = null;
+    photosFor(iso).forEach(function (p) {
+      const o = orderOf(p);
+      if (o !== null && (maxOrder === null || o > maxOrder)) maxOrder = o;
+    });
+    const wanted = photoOrderValue(patch && patch.order);   // 삭제 취소로 되살릴 때는 원래 자리로
     const photo = {
       id: newPhotoId(iso),
       iso: iso,
@@ -578,6 +613,7 @@
       createdAt: now,
       updatedAt: now,
       coverAt: Math.max(0, Number(patch && patch.coverAt) || 0),   // 삭제 취소로 되살릴 때 대표 자리도 되돌립니다
+      order: wanted !== null ? wanted : (maxOrder === null ? null : maxOrder + 1),
     };
     state.photos[photo.id] = photo;
     pushPhoto(photo, true);
@@ -605,6 +641,30 @@
     if (!image) return deletePhotoById(first.id);
     const caption = patch && patch.caption != null ? String(patch.caption) : first.caption;
     return updatePhoto(first.id, { imageDataUrl: image, caption: caption });
+  }
+
+  /**
+   * 그날 사진의 순서를 바꿉니다 (사진을 꾹 눌러 끌어 놓았을 때).
+   * 넘겨받은 id 순서대로 order=0,1,2… 를 적어 서버에 저장하고, 바뀌기 전 순서를 돌려줍니다.
+   * 모든 사진에 order 를 적으므로 두 기기에서 같은 순서로 보입니다.
+   */
+  function reorderPhotos(iso, orderedIds) {
+    if (!isISO(iso) || !Array.isArray(orderedIds)) return null;
+    const before = photosFor(iso).map(function (p) { return p.id; });
+    if (before.length < 2) return before;
+    const now = new Date().toISOString();
+    let at = 0;
+    orderedIds.forEach(function (id) {
+      const prev = state.photos[id];
+      if (!prev || prev.iso !== iso) return;
+      if (orderOf(prev) === at) { at++; return; }        // 이미 그 자리면 쓰지 않습니다
+      const next = Object.assign({}, prev, { order: at, updatedAt: now });
+      state.photos[id] = next;
+      pushPhoto(next, false);
+      at++;
+    });
+    emit();
+    return before;
   }
 
   /** 사진 한 장 삭제 (그 날짜의 다른 사진은 그대로). */
@@ -1394,6 +1454,7 @@
     addPhoto: addPhoto,
     updatePhoto: updatePhoto,
     setCoverPhoto: setCoverPhoto,
+    reorderPhotos: reorderPhotos,
     isCover: isCover,
     setPhoto: setPhoto,
     deletePhoto: deletePhoto,

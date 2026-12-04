@@ -35,7 +35,7 @@
   };
 
   const el = {};
-  const BUILD = '32';
+  const BUILD = '33';
   const SHELL_META = 'meta[name="app-build"]';
 
   /** 없는 요소(옛 화면)에 리스너를 붙이려다 통째로 죽지 않게 합니다. */
@@ -708,7 +708,9 @@
     const photos = S.photosFor(iso);
     const cover = S.photoFor(iso);
     el.albumDayTitle.textContent = formatDate(iso);
-    el.albumDaySub.textContent = photos.length ? photos.length + '장' : '';
+    el.albumDaySub.textContent = photos.length
+      ? (photos.length > 1 ? photos.length + '장 · 꾹 눌러 순서 변경' : photos.length + '장')
+      : '';
 
     if (!photos.length) {
       el.albumDayGrid.innerHTML =
@@ -726,8 +728,9 @@
       const isCover = !!cover && cover.id === p.id;
       return '<figure class="aphoto' + (isCover ? ' is-cover' : '') + '" data-photo-id="' + p.id + '">' +
         '<button class="aphoto-open" type="button" data-photo-open="' + p.id + '"' +
-          ' aria-label="' + esc(formatDate(iso) + (cap ? ' · ' + cap : '') + (isCover ? ' · 대표 사진' : '') + ' 사진 크게 보기 (' + (i + 1) + '/' + photos.length + ')') + '">' +
-          '<img src="' + p.imageDataUrl + '" alt="" loading="lazy" />' +
+          ' aria-label="' + esc(formatDate(iso) + (cap ? ' · ' + cap : '') + (isCover ? ' · 대표 사진' : '') + ' 사진 크게 보기 (' + (i + 1) + '/' + photos.length + ')') + '"' +
+          (photos.length > 1 ? ' title="꾹 눌러 옮기면 순서가 바뀝니다"' : '') + '>' +
+          '<img src="' + p.imageDataUrl + '" alt="" loading="lazy" draggable="false" />' +
         '</button>' +
         (isCover ? '<span class="aphoto-cover" aria-hidden="true">대표</span>' : '') +
         '<button class="aphoto-del" type="button" data-photo-del="' + p.id + '" aria-label="사진 삭제" title="사진 삭제">×</button>' +
@@ -850,6 +853,203 @@
     view.viewerPhotoId = null;
     view.viewerList = [];
     hideModal(el.viewer, el.viewerBackdrop);
+  }
+
+  /* ── 앨범: 사진을 꾹 눌러 자리 바꾸기 (그날 사진 순서를 서버에 저장) ── */
+
+  const PHOTO_PRESS_MS = 330;       // 꾹 누르고 이만큼 지나면 드래그 모드
+  const PHOTO_PRESS_DRIFT = 10;     // 손가락이 이보다 움직이면 스크롤로 보고 취소
+  const PHOTO_MOUSE_DRIFT = 5;      // 마우스는 살짝 끌면 바로 드래그 모드
+
+  const photoDrag = {
+    tx: null,          // 누르고 있는 사진 { id, iso, row, startX, startY, type, timer, active }
+    ghost: null,       // 손가락을 따라다니는 사진 사본
+    grabX: 0, grabY: 0,
+    firedAt: 0,        // 드래그가 끝난 시각 — 그 직후의 누르기가 뷰어를 열지 않게
+  };
+
+  function photoDragCancel() {
+    if (photoDrag.tx) clearTimeout(photoDrag.tx.timer);
+    photoDrag.tx = null;
+  }
+
+  /** 누른 곳이 그날 사진 목록의 사진인가 (삭제 버튼은 그대로 두기). */
+  function photoRowFrom(target) {
+    if (!target || !target.closest) return null;
+    if (target.closest('.aphoto-del')) return null;
+    const row = target.closest('#albumDayGrid .aphoto');
+    return row && row.getAttribute('data-photo-id') ? row : null;
+  }
+
+  function photoPressDown(e) {
+    if (e.button !== undefined && e.button > 0) return;
+    if (document.documentElement.classList.contains('modal-open')) return;
+    if (photoDrag.tx) {
+      if (photoDrag.tx.active) return;    // 다른 손가락으로 끌고 있는 중
+      photoDragCancel();                  // 남아 있던 누르기 정리
+    }
+    const row = photoRowFrom(e.target);
+    if (!row) return;
+    const iso = view.albumIso;
+    if (!U.isISO(iso) || S.photosFor(iso).length < 2) return;    // 한 장뿐이면 옮길 자리가 없어요
+    photoDrag.tx = {
+      row: row,
+      id: row.getAttribute('data-photo-id'),
+      iso: iso,
+      startX: e.clientX, startY: e.clientY,
+      lastX: e.clientX, lastY: e.clientY,
+      type: e.pointerType || 'mouse',
+      active: false,
+      timer: null,
+    };
+    // 손가락은 꾹 누른 뒤에, 마우스는 조금 끌면 드래그 모드로 들어갑니다
+    const tx = photoDrag.tx;
+    if (tx.type === 'touch' || tx.type === 'pen') {
+      tx.timer = setTimeout(function () {
+        if (photoDrag.tx === tx && !tx.active) startPhotoDrag(tx.startX, tx.startY);
+      }, PHOTO_PRESS_MS);
+    }
+  }
+
+  /** 드래그 모드 진입 — 살짝 들린 사본이 손가락을 따라다니고 원래 자리는 비워 둡니다. */
+  function startPhotoDrag(x, y) {
+    const tx = photoDrag.tx;
+    if (!tx || !tx.row || !tx.row.parentNode) { photoDragCancel(); return; }
+    const row = tx.row;
+    const rect = row.getBoundingClientRect();
+    if (!rect.width || !rect.height) { photoDragCancel(); return; }
+    tx.active = true;
+    photoDrag.grabX = Math.max(6, Math.min(rect.width - 6, x - rect.left));
+    photoDrag.grabY = Math.max(6, Math.min(rect.height - 6, y - rect.top));
+    const ghost = row.cloneNode(true);
+    ghost.classList.add('aphoto-ghost');
+    ghost.removeAttribute('data-photo-id');
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    ghost.style.left = (x - photoDrag.grabX) + 'px';
+    ghost.style.top = (y - photoDrag.grabY) + 'px';
+    Array.prototype.forEach.call(ghost.querySelectorAll('button'), b => { b.disabled = true; b.tabIndex = -1; });
+    document.body.appendChild(ghost);
+    photoDrag.ghost = ghost;
+    row.classList.add('is-photo-dragging');
+    document.body.classList.add('reordering-photos');
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) { /* 무시 */ } }
+    movePhotoGhost(x, y);
+  }
+
+  function movePhotoGhost(x, y) {
+    if (!photoDrag.ghost) return;
+    photoDrag.ghost.style.left = (x - photoDrag.grabX) + 'px';
+    photoDrag.ghost.style.top = (y - photoDrag.grabY) + 'px';
+  }
+
+  /** 손가락 위치에 맞춰 그 사진을 목록 안에서 미리 옮겨 둡니다 (놓기 전 미리 보기). */
+  function placePhotoAt(x, y) {
+    const tx = photoDrag.tx;
+    if (!tx || !tx.active || !tx.row) return;
+    const row = tx.row;
+    const grid = row.parentNode;
+    if (!grid) return;
+    const items = Array.prototype.slice.call(grid.children)
+      .filter(n => n !== row && n.classList && n.classList.contains('aphoto'));
+    let before = null;
+    for (let i = 0; i < items.length; i++) {
+      const r = items[i].getBoundingClientRect();
+      if (y < r.top) { before = items[i]; break; }                       // 그 줄보다 위
+      if (y <= r.bottom && x < r.left + r.width / 2) { before = items[i]; break; }  // 그 칸의 왼쪽 절반
+    }
+    if (before) {
+      if (row.nextSibling !== before) grid.insertBefore(row, before);
+    } else if (grid.lastElementChild !== row) {
+      grid.appendChild(row);
+    }
+  }
+
+  /** 놓으면 그 자리 순서를 서버에 저장하고, 되돌리기를 띄웁니다. */
+  function endPhotoDrag(x, y) {
+    const tx = photoDrag.tx;
+    if (!tx) return;
+    clearTimeout(tx.timer);
+    if (!tx.active) { photoDrag.tx = null; return; }    // 짧은 누르기 → click 이 뷰어를 엽니다
+    placePhotoAt(x, y);
+    const row = tx.row;
+    const grid = row ? row.parentNode : null;
+    const ids = grid
+      ? Array.prototype.slice.call(grid.querySelectorAll('.aphoto'))
+          .map(n => n.getAttribute('data-photo-id')).filter(Boolean)
+      : [];
+    const iso = tx.iso;
+    const ghost = photoDrag.ghost;
+    photoDrag.ghost = null;
+    if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    if (row) row.classList.remove('is-photo-dragging');
+    document.body.classList.remove('reordering-photos');
+    photoDrag.tx = null;
+    photoDrag.firedAt = Date.now();                     // touchend 뒤 따라오는 click 은 무시
+    if (ids.length < 2) return;
+    const before = S.reorderPhotos(iso, ids);
+    if (before && before.join('|') !== ids.join('|')) {
+      toast('사진 순서를 바꿨어요', '되돌리기', function () { S.reorderPhotos(iso, before); });
+    }
+  }
+
+  function photoPressMove(e) {
+    const tx = photoDrag.tx;
+    if (!tx) return;
+    tx.lastX = e.clientX;
+    tx.lastY = e.clientY;
+    if (!tx.active) {
+      const dx = e.clientX - tx.startX, dy = e.clientY - tx.startY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (tx.type === 'touch' || tx.type === 'pen') {
+        if (dist > PHOTO_PRESS_DRIFT) photoDragCancel();            // 스크롤로 판단 — 기존 스크롤에 맡깁니다
+        return;
+      }
+      if (dist <= PHOTO_MOUSE_DRIFT) return;
+      startPhotoDrag(tx.startX, tx.startY);
+      if (!tx.active) return;
+    }
+    if (e.cancelable && e.pointerType !== 'touch') e.preventDefault();
+    movePhotoGhost(e.clientX, e.clientY);
+    placePhotoAt(e.clientX, e.clientY);
+  }
+
+  function photoPressUp(e) {
+    if (!photoDrag.tx) return;
+    if (e && e.clientX != null) { photoDrag.tx.lastX = e.clientX; photoDrag.tx.lastY = e.clientY; }
+    endPhotoDrag(e ? e.clientX : 0, e ? e.clientY : 0);
+  }
+
+  function photoPressCancel() {
+    const tx = photoDrag.tx;
+    if (tx && tx.active) { endPhotoDrag(tx.lastX, tx.lastY); return; }
+    photoDragCancel();
+  }
+
+  /* 터치는 touchmove 를 직접 막아야 드래그 중에 화면이 스크롤되지 않습니다. */
+  function photoTouchMove(e) {
+    const tx = photoDrag.tx;
+    if (!tx) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    tx.lastX = t.clientX;
+    tx.lastY = t.clientY;
+    if (!tx.active) {
+      const dx = t.clientX - tx.startX, dy = t.clientY - tx.startY;
+      if (Math.sqrt(dx * dx + dy * dy) > PHOTO_PRESS_DRIFT) photoDragCancel();
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    movePhotoGhost(t.clientX, t.clientY);
+    placePhotoAt(t.clientX, t.clientY);
+  }
+
+  function photoTouchEnd(e) {
+    const tx = photoDrag.tx;
+    if (!tx) return;
+    if (!tx.active) { photoDragCancel(); return; }      // 탭 — click 이 뷰어를 엽니다
+    if (e.cancelable) e.preventDefault();
+    endPhotoDrag(tx.lastX, tx.lastY);
   }
 
   function renderGate() {
@@ -1866,8 +2066,9 @@
 
     /* 앨범: 날짜 칸 → 그날 사진 · 사진 → 크게 보기 · ＋ → 여러 장 담기 · × → 삭제 */
     on(el.album, 'click', e => {
-      // 좌우로 쓸어 넘긴 직후의 누르기는 무시합니다 (달 넘기기 vs 날짜 고르기)
+      // 좌우로 쓸어 넘긴 직후나 사진을 꾹 눌러 옮긴 직후의 누르기는 무시합니다
       if (Date.now() - monthSwipe.firedAt < 400) return;
+      if (Date.now() - photoDrag.firedAt < 450) return;
       const add = e.target.closest('[data-photo-add]');
       if (add) { pickPhoto(add.getAttribute('data-photo-add') || view.albumIso); return; }
       const del = e.target.closest('[data-photo-del]');
@@ -1888,6 +2089,12 @@
       if (cell) selectAlbumDay(cell.getAttribute('data-album-day'));
     });
     bindTap(el.albumAddBtn, () => pickPhoto(view.albumIso || U.todayISO()));
+
+    /* 앨범 사진을 꾹 눌러 순서 바꾸기 — 손가락·마우스 모두 (화면 전체에서 따라갑니다) */
+    if (el.albumDayGrid) {
+      // 꾹 누를 때 브라우저 메뉴·글자 선택이 끼어들지 않게
+      on(el.albumDayGrid, 'contextmenu', e => { if (photoRowFrom(e.target)) e.preventDefault(); });
+    }
 
     /* 앨범 사진 크게 보기 */
     bindTap(el.viewerClose, closeViewer);
@@ -2060,6 +2267,13 @@
     document.addEventListener('pointerup', onPointerUp);
     document.addEventListener('pointercancel', onPointerCancel);
     document.addEventListener('touchmove', onTouchMove, { passive: false });
+    /* 앨범 사진 꾹 눌러 옮기기 — 끌고 있는 동안 사진이 손가락을 따라가야 해서 화면 전체에서 받습니다 */
+    document.addEventListener('pointerdown', photoPressDown);
+    document.addEventListener('pointermove', photoPressMove, { passive: false });
+    document.addEventListener('pointerup', photoPressUp);
+    document.addEventListener('pointercancel', photoPressCancel);
+    document.addEventListener('touchmove', photoTouchMove, { passive: false });
+    document.addEventListener('touchend', photoTouchEnd, { passive: false });
     document.addEventListener('touchend', onTouchEnd, { passive: false });
     document.addEventListener('touchcancel', function () { cleanupDrag(); }, { passive: true });
     document.addEventListener('contextmenu', e => {
@@ -2254,6 +2468,8 @@
     //  손가락이 가로로 움직이면 드래그 대기 자체가 취소됩니다)
     if (drag.ghost) return true;
     if (document.body.classList.contains('dragging')) return true;
+    // 사진을 꾹 눌러 옮기는 중에도 넘기지 않습니다 (누르기만 하는 중에는 허용 — 움직이면 누르기가 취소됩니다)
+    if (photoDrag.ghost) return true;
     // 시트·모달이 떠 있을 때도 넘기지 않습니다
     if (document.documentElement.classList.contains('modal-open')) return true;
     if (view.sheetId || view.deletePrompt || view.movePrompt || view.settingsOpen || view.cropOpen) return true;

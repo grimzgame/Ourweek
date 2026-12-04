@@ -171,7 +171,7 @@ def main():
                         page.evaluate("() => document.querySelectorAll('#albumDayGrid .aphoto').length") == 2)
             ok &= check("제목은 12월 2일 (수)", page.inner_text("#albumDayTitle") == "12월 2일 (수)",
                         page.inner_text("#albumDayTitle"))
-            ok &= check("장수 표시 2장", page.inner_text("#albumDaySub") == "2장",
+            ok &= check("장수 표시 2장", page.inner_text("#albumDaySub").startswith("2장"),
                         page.inner_text("#albumDaySub"))
             first_src = page.evaluate(
                 "() => document.querySelector('#albumDayGrid .aphoto img').getAttribute('src')")
